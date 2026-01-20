@@ -1,0 +1,1019 @@
+<!-- NO PRINT: Interface de Usuário -->
+<div class="no-print min-h-screen bg-slate-100 font-sans text-slate-800">
+  
+  <!-- Sidebar -->
+  <aside class="fixed left-0 top-0 h-full w-64 bg-white border-r border-slate-200 z-10 hidden md:block">
+    <div class="p-6 border-b border-slate-100 flex flex-col items-center">
+      <img src="https://i.postimg.cc/y8hTCLrG/logo-administracao-sem-fundo.png" alt="Logo Administração" class="h-16 mb-4">
+      <div class="w-full">
+        <h1 class="text-xl font-bold text-[#004a99] flex items-center gap-2">
+          <span class="material-symbols-outlined">security</span>
+          DirVigiSan
+        </h1>
+        <p class="text-xs text-slate-500 mt-1">Perobal - PR</p>
+      </div>
+    </div>
+    
+    <nav class="p-4 space-y-1">
+      <button (click)="navigate('dashboard')" 
+              [class]="view === 'dashboard' ? 'w-full text-left px-4 py-3 rounded-lg bg-blue-50 text-[#004a99] font-medium' : 'w-full text-left px-4 py-3 rounded-lg text-slate-600 hover:bg-slate-50'">
+        Dashboard
+      </button>
+      <button (click)="navigate('search')" 
+              [class]="view === 'search' ? 'w-full text-left px-4 py-3 rounded-lg bg-blue-50 text-[#004a99] font-medium' : 'w-full text-left px-4 py-3 rounded-lg text-slate-600 hover:bg-slate-50'">
+        Nova Consulta
+      </button>
+      <button (click)="navigate('batch')" 
+              [class]="view === 'batch' ? 'w-full text-left px-4 py-3 rounded-lg bg-blue-50 text-[#004a99] font-medium' : 'w-full text-left px-4 py-3 rounded-lg text-slate-600 hover:bg-slate-50'">
+        Consulta em Lote
+      </button>
+      <button (click)="navigate('history')"
+              [class]="view === 'history' ? 'w-full text-left px-4 py-3 rounded-lg bg-blue-50 text-[#004a99] font-medium' : 'w-full text-left px-4 py-3 rounded-lg text-slate-600 hover:bg-slate-50'">
+        Histórico / Processos
+      </button>
+      <button (click)="navigate('settings')"
+              [class]="view === 'settings' ? 'w-full text-left px-4 py-3 rounded-lg bg-blue-50 text-[#004a99] font-medium' : 'w-full text-left px-4 py-3 rounded-lg text-slate-600 hover:bg-slate-50'">
+        Configurações
+      </button>
+    </nav>
+    
+    <!-- API Status Indicator in Sidebar -->
+    <div [title]="apiStatusTooltip()" class="absolute bottom-4 left-4 right-4 p-3 rounded-lg bg-slate-50 border border-slate-200 flex items-center gap-3 shadow-sm cursor-help">
+        <span class="material-symbols-outlined text-3xl 
+            {{ apiStatus() === 'active' ? 'text-green-500' : '' }}
+            {{ apiStatus() === 'verifying' ? 'text-yellow-500 animate-pulse' : '' }}
+            {{ apiStatus() === 'error' ? 'text-red-500' : '' }}
+        ">
+            {{ apiStatus() === 'active' ? 'cloud_done' : (apiStatus() === 'verifying' ? 'cloud_sync' : 'cloud_off') }}
+        </span>
+        <div class="min-w-0">
+            <p class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Status da API</p>
+            <p class="text-sm font-bold text-slate-800 truncate">{{ getApiStatusText() }}</p>
+        </div>
+    </div>
+  </aside>
+
+  <!-- Mobile Header -->
+  <div class="md:hidden bg-[#004a99] text-white p-4 flex justify-between items-center shadow-md">
+    <h1 class="font-bold">DirVigiSan Perobal</h1>
+    <div class="flex gap-2">
+      <button (click)="navigate('search')" class="text-sm font-medium underline">Consulta</button>
+      <button (click)="navigate('history')" class="text-sm font-medium underline">Histórico</button>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <main class="md:ml-64 p-4 md:p-8">
+    
+    <!-- DASHBOARD VIEW -->
+    @if (view === 'dashboard') {
+      <div class="animate-fade-in">
+        <header class="mb-8">
+          <h2 class="text-2xl font-bold text-slate-800">Visão Geral</h2>
+          <p class="text-slate-500">Monitoramento em tempo real da Vigilância Sanitária</p>
+        </header>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div class="bg-[#e0e7ff] border border-blue-200 rounded-xl p-8 text-center flex flex-col">
+              <h3 class="text-xl font-bold text-[#004a99] mb-2">Iniciar Nova Análise</h3>
+              <p class="text-slate-600 mb-6 max-w-lg mx-auto flex-grow">Sistema para classificar empresas instantaneamente com base na legislação sanitária vigente.</p>
+              <button (click)="navigate('search')" class="bg-[#004a99] text-white px-8 py-3 rounded-lg font-medium hover:bg-blue-800 transition-colors shadow-lg shadow-blue-900/20">
+                Consultar CNPJ
+              </button>
+            </div>
+            <div class="bg-white border border-slate-200 rounded-xl p-8 text-center flex flex-col">
+              <h3 class="text-xl font-bold text-slate-800 mb-2 flex items-center justify-center gap-2">
+                <span class="material-symbols-outlined text-yellow-500">summarize</span>
+                Relatório de Pendências
+              </h3>
+              <p class="text-slate-600 mb-6 max-w-lg mx-auto flex-grow">Gere um relatório de todos os CNAEs sem classificação encontrados no histórico de consultas.</p>
+              <button (click)="generateMissingCnaesReport()" class="bg-slate-800 text-white px-8 py-3 rounded-lg font-medium hover:bg-slate-900 transition-colors shadow-lg shadow-slate-900/20">
+                Gerar Relatório
+              </button>
+            </div>
+        </div>
+      </div>
+    }
+
+    <!-- SETTINGS VIEW -->
+    @if (view === 'settings') {
+      <div class="animate-fade-in max-w-2xl mx-auto">
+        <header class="mb-8">
+          <h2 class="text-2xl font-bold text-slate-800">Configurações do Sistema</h2>
+          <p class="text-slate-500">API ReceitaWS (Fonte Exclusiva)</p>
+        </header>
+
+        <!-- Status Card Principal -->
+        <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+            <h3 class="text-lg font-bold text-slate-700 flex items-center gap-2 mb-4">
+                <span class="material-symbols-outlined">key</span>
+                Fonte de Dados: ReceitaWS
+            </h3>
+            
+            <!-- Status Details -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 border border-slate-200 bg-slate-50 rounded-lg p-4 mb-6">
+                <div>
+                    <p class="text-xs font-bold text-slate-500 uppercase">Status do Token</p>
+                    <span [class]="'px-2 py-0.5 mt-1 inline-block rounded-full text-xs font-bold flex items-center gap-1.5 w-fit ' + (apiStatus() === 'active' ? 'text-green-800 bg-green-100' : apiStatus() === 'verifying' ? 'text-yellow-800 bg-yellow-100' : 'text-red-800 bg-red-100')">
+                      <span class="material-symbols-outlined text-[14px]">{{ apiStatus() === 'active' ? 'verified' : (apiStatus() === 'verifying' ? 'hourglass_top' : 'error') }}</span>
+                      {{ getApiStatusText() }}
+                    </span>
+                </div>
+                <div>
+                    <p class="text-xs font-bold text-slate-500 uppercase">Data de Expiração</p>
+                    @if (apiStatus() === 'active' && tokenExpiresAt()) {
+                        <p class="text-sm font-medium text-slate-800 mt-1">{{ formatJustDate(tokenExpiresAt()) }}</p>
+                    } @else if (apiStatus() === 'active' && receitaWsToken()) {
+                        <p class="text-sm font-medium text-slate-800 mt-1">Não aplicável</p>
+                    } @else {
+                        <p class="text-sm font-medium text-slate-500 mt-1">-</p>
+                    }
+                </div>
+                <div class="sm:col-span-2">
+                    <p class="text-xs font-bold text-slate-500 uppercase">Mensagem</p>
+                    <p class="text-sm text-slate-600 mt-1">{{ apiStatusMessage() }}</p>
+                </div>
+            </div>
+
+            <!-- Token Input -->
+            <div>
+                <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Chave de Acesso (Token)</label>
+                <div class="relative">
+                    <input 
+                      [type]="isTokenVisible() ? 'text' : 'password'" 
+                      [ngModel]="receitaWsToken()"
+                      (ngModelChange)="receitaWsToken.set($event)"
+                      class="w-full border border-slate-300 rounded-lg p-2 pr-10 font-mono text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                      placeholder="Insira seu token pessoal da ReceitaWS"
+                    >
+                     <button (click)="toggleTokenVisibility()" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+                       <span class="material-symbols-outlined text-lg">{{ isTokenVisible() ? 'visibility_off' : 'visibility' }}</span>
+                    </button>
+                </div>
+                
+                @if (!receitaWsToken()) {
+                  <div class="mt-4 p-4 rounded-lg bg-blue-50 border border-blue-200 text-sm text-blue-900">
+                    <h4 class="font-bold flex items-center gap-2 mb-1">
+                      <span class="material-symbols-outlined text-base">info</span>
+                      Modo de API Pública
+                    </h4>
+                    <p class="text-xs leading-relaxed">
+                      Você está usando a versão gratuita da API ReceitaWS, que tem um limite de 3 consultas por minuto. Para evitar bloqueios, este sistema aplica uma <strong>pausa automática de 28 segundos</strong> após cada consulta. Para remover este limite, insira um token comercial.
+                    </p>
+                  </div>
+                } @else {
+                  <p class="text-xs text-slate-500 mt-2">
+                     Seu token comercial está ativo. Para voltar ao modo público, remova a chave e salve.
+                  </p>
+                }
+            </div>
+            
+            <!-- Buttons -->
+            <div class="flex flex-wrap gap-3 justify-end pt-6 border-t border-slate-200 mt-6">
+               <button (click)="triggerTestToken()" [disabled]="isTestingToken() || apiStatus() === 'verifying' || searchCooldown() > 0" class="text-blue-600 hover:bg-blue-50 px-4 py-2 rounded-lg font-bold text-sm transition-colors border border-transparent hover:border-blue-100 flex items-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed">
+                 @if (isTestingToken() || apiStatus() === 'verifying') { 
+                   <span class="w-4 h-4 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></span> 
+                   Verificando...
+                 } @else if (searchCooldown() > 0) {
+                   <span class="material-symbols-outlined text-base">hourglass_top</span>
+                   Aguarde {{ searchCooldown() }}s
+                 } @else {
+                   <span class="material-symbols-outlined text-base">sync</span>
+                   Testar Conexão
+                 }
+               </button>
+               <button (click)="saveToken()" class="bg-[#004a99] text-white px-6 py-2 rounded-lg font-bold text-sm hover:bg-blue-800 transition-colors shadow-sm flex items-center gap-2">
+                 <span class="material-symbols-outlined text-base">save</span>
+                 Salvar Configuração
+               </button>
+            </div>
+        </div>
+      </div>
+    }
+
+    <!-- BATCH VIEW -->
+    @if (view === 'batch') {
+      <div class="animate-fade-in">
+        <header class="mb-8">
+          <h2 class="text-2xl font-bold text-slate-800">Consulta em Lote</h2>
+        </header>
+        
+        @if (!isBatchProcessing()) {
+          <div class="bg-white p-6 rounded-xl shadow-sm mb-6">
+            <textarea 
+              [ngModel]="batchInputText()"
+              (ngModelChange)="batchInputText.set($event)"
+              rows="6"
+              class="w-full border border-slate-300 rounded-lg p-3 font-mono text-sm focus:ring-2 focus:ring-[#004a99] outline-none"
+              placeholder="00.000.000/0001-00&#10;11.111.111/0001-11&#10;..."
+            ></textarea>
+            <div class="mt-4 flex justify-end gap-3">
+              <button (click)="processBatch()" [disabled]="isBatchProcessing()" class="bg-[#004a99] text-white px-6 py-2 rounded-lg font-bold text-sm disabled:opacity-50">
+                Processar Lote
+              </button>
+            </div>
+          </div>
+        } @else {
+          <!-- Real-time Monitoring View -->
+          <div class="bg-white p-6 rounded-xl shadow-sm mb-6">
+            <div class="flex justify-between items-center mb-4">
+              <h3 class="font-bold text-slate-700 text-lg">Acompanhamento em Tempo Real</h3>
+              <div class="flex items-center gap-2">
+                <span class="w-4 h-4 border-2 border-[#004a99] border-t-transparent rounded-full animate-spin"></span>
+                <span class="text-sm font-medium text-slate-600">Em andamento...</span>
+              </div>
+            </div>
+            
+            <!-- Progress Bar -->
+            <div class="w-full bg-slate-100 rounded-full h-2.5 mb-1 shadow-inner border border-slate-200">
+              <div class="bg-[#004a99] h-full rounded-full transition-all duration-500" [style.width.%]="(batchProgress() / batchTotal()) * 100"></div>
+            </div>
+            <p class="text-sm font-bold text-[#004a99] text-right mb-4">
+              {{ batchProgress() }} de {{ batchTotal() }} CNPJs
+            </p>
+            
+            <!-- Log view -->
+            <div #logContainer class="bg-slate-900 text-white font-mono text-xs rounded-lg p-4 h-64 overflow-y-auto">
+              @for (log of batchLog(); track $index) {
+                <p [class]="getLogClass(log)" class="whitespace-pre-wrap break-all">{{ log }}</p>
+              }
+            </div>
+
+            <!-- Stop button -->
+            <div class="mt-4 flex justify-end">
+              <button (click)="stopBatch()" class="bg-red-600 text-white px-6 py-2 rounded-lg font-bold text-sm hover:bg-red-700 transition-colors shadow-sm">
+                Parar Processamento
+              </button>
+            </div>
+          </div>
+        }
+
+        @if (batchResults().length > 0) {
+          <div class="bg-white rounded-xl shadow-sm overflow-hidden flex flex-col">
+            <div class="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50">
+              <h3 class="font-bold text-slate-700 text-sm">Resultados ({{ batchResults().length }})</h3>
+              <button (click)="exportBatchCSV()" class="text-[#004a99] text-sm font-medium hover:underline flex items-center gap-1">
+                <span class="material-symbols-outlined text-base">download</span> Exportar CSV Completo
+              </button>
+            </div>
+            
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-sm border-collapse">
+                <thead class="bg-slate-50 border-b border-slate-200 select-none">
+                  <tr>
+                    <th (click)="sortBatch('cnpj')" class="px-4 py-3 text-xs font-bold text-slate-500 uppercase cursor-pointer">CNPJ</th>
+                    <th (click)="sortBatch('razo_social')" class="px-4 py-3 text-xs font-bold text-slate-500 uppercase cursor-pointer">Razão Social</th>
+                    <th (click)="sortBatch('risk')" class="px-4 py-3 text-xs font-bold text-slate-500 uppercase cursor-pointer">Risco</th>
+                    <th class="px-4 py-3 text-xs font-bold text-slate-500 uppercase">Ações</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  @for (res of paginatedBatchResults(); track res.cnpj) {
+                    <tr class="hover:bg-slate-50">
+                      <td class="px-4 py-3 font-mono text-xs">{{ res.cnpj }}</td>
+                      <td class="px-4 py-3 truncate max-w-[200px]">{{ res.company?.razao_social || '-' }}</td>
+                      <td class="px-4 py-3">
+                        <span [class]="getBadgeClass(res.risk?.riskLevel || '')">{{ res.risk?.riskLevel || '-' }}</span>
+                      </td>
+                      <td class="px-4 py-3 flex gap-2">
+                        @if (res.status === 'success') {
+                           <button (click)="loadProcess({id: res.cnpj, company: res.company!, riskAnalysis: res.risk!, timestamp: '', status: 'Aprovado'})" class="text-blue-600 text-xs font-bold hover:underline">
+                             Visualizar
+                           </button>
+                        }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <!-- Pagination Controls -->
+             <div class="px-6 py-4 border-t border-slate-100 bg-slate-50 flex items-center justify-between">
+               <div class="flex items-center gap-2 text-sm text-slate-600">
+                  <select (change)="setBatchPageSize($event)" class="border border-slate-300 rounded px-2 py-1 outline-none bg-white">
+                     <option value="5">5</option>
+                     <option value="10" selected>10</option>
+                     <option value="25">25</option>
+                  </select>
+                  <span>Página {{ batchPage() }} de {{ totalBatchPages() }}</span>
+               </div>
+               <div class="flex gap-2">
+                  <button (click)="changeBatchPage(-1)" [disabled]="batchPage() === 1" class="px-3 py-1 border rounded bg-white hover:bg-slate-50 disabled:opacity-50">Anterior</button>
+                  <button (click)="changeBatchPage(1)" [disabled]="batchPage() === totalBatchPages()" class="px-3 py-1 border rounded bg-white hover:bg-slate-50 disabled:opacity-50">Próximo</button>
+               </div>
+            </div>
+          </div>
+        }
+      </div>
+    }
+
+    <!-- SEARCH VIEW -->
+    @if (view === 'search') {
+      <div class="animate-fade-in max-w-4xl mx-auto">
+        <header class="mb-8 flex items-center gap-4">
+          <button (click)="reset()" class="w-10 h-10 rounded-full bg-white border border-slate-200 flex items-center justify-center hover:bg-slate-50 text-slate-600">←</button>
+          <div>
+            <h2 class="text-2xl font-bold text-slate-800">Consulta de Licenciamento</h2>
+            <p class="text-slate-500">Integração ReceitaWS (Dados em Tempo Real)</p>
+          </div>
+        </header>
+
+        <div class="bg-white p-6 rounded-xl shadow-sm mb-6">
+          <label class="block text-sm font-medium text-slate-700 mb-2">Informe o CNPJ da Empresa</label>
+          <div class="flex gap-2">
+            <input 
+              #cnpjInputRef
+              type="text" 
+              [value]="cnpjInput()"
+              (input)="updateCnpj($event)"
+              (keyup.enter)="search(cnpjInputRef.value)"
+              placeholder="00.000.000/0001-00" 
+              class="flex-1 border border-slate-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-[#004a99] outline-none text-lg font-mono"
+            >
+            <button (click)="search(cnpjInputRef.value)" [disabled]="loading() || searchCooldown() > 0" class="bg-[#004a99] text-white px-6 py-3 rounded-lg font-medium hover:bg-blue-800 disabled:opacity-50 disabled:cursor-not-allowed min-w-[120px] transition-all">
+              @if (loading()) {
+                 ... 
+              } @else if (searchCooldown() > 0) {
+                 Aguarde {{ searchCooldown() }}s
+              } @else { 
+                 Analisar 
+              }
+            </button>
+          </div>
+          @if (searchCooldown() > 0) {
+            <p class="text-xs text-orange-600 mt-2 font-medium">Aguardando intervalo de segurança da API Pública (28s).</p>
+          }
+        </div>
+
+        @if (errorMessage()) {
+          <div class="mb-6 p-4 bg-red-50 border-l-4 border-red-500 text-red-700 rounded-r shadow-sm flex items-start gap-3">
+            <span class="material-symbols-outlined text-2xl">error</span>
+            <div>
+              <h3 class="font-bold">Erro de Consulta</h3>
+              <p class="text-sm">{{ errorMessage() }}</p>
+            </div>
+          </div>
+        }
+
+        @if (companyData(); as company) {
+          @if (riskResult(); as analysis) {
+            <div class="space-y-6">
+              <!-- Company Info -->
+              <div class="bg-white p-5 rounded-xl shadow-sm">
+                <div class="flex justify-between items-center border-b border-slate-100 pb-3 mb-4">
+                   <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider">Dados Cadastrais</h3>
+                </div>
+                
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div><p class="text-xs text-slate-500">Razão Social</p><p class="font-bold text-slate-800 text-sm leading-tight">{{ company.razao_social }}</p></div>
+                  <div><p class="text-xs text-slate-500">CNPJ</p><p class="font-mono text-slate-600 text-sm">{{ company.cnpj }}</p></div>
+                  <div><p class="text-xs text-slate-500">Situação</p><span class="inline-block px-2 py-1 rounded text-xs font-bold bg-green-100 text-green-700 mt-1">{{ company.descricao_situacao_cadastral }}</span></div>
+                </div>
+
+                <!-- Status da Consulta (Auditoria) -->
+                <div class="mt-6 pt-4 border-t border-slate-100 bg-slate-50 -mx-5 -mb-5 p-5 rounded-b-xl flex justify-between items-center">
+                  <div class="flex items-center gap-2 text-xs text-slate-500 bg-white border border-slate-200 rounded px-2 py-1.5 shadow-sm">
+                    <span class="material-symbols-outlined text-[14px] text-slate-400">event_available</span>
+                    <span class="font-mono">{{ formatDate(company.fetchedAt || '') }}</span>
+                  </div>
+                   <div class="flex items-center gap-2">
+                    <div class="w-2 h-2 rounded-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.6)]"></div>
+                    <span class="text-xs font-bold text-slate-700">API ReceitaWS</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Risk Analysis -->
+              <div [class]="getRiskCardClass(analysis.riskLevel)">
+                  <div class="flex justify-between items-start mb-4">
+                    <div>
+                      <p class="text-xs font-bold uppercase tracking-wider opacity-70 flex items-center gap-2">
+                        @if(analysis.override) {
+                          <span class="material-symbols-outlined text-base">verified_user</span>
+                          Classificação Manual
+                        } @else {
+                          Classificação de Risco
+                        }
+                      </p>
+                      <h2 class="text-3xl font-extrabold mt-1">{{ analysis.riskLevel }}</h2>
+                    </div>
+                    <div class="text-right">
+                      <p class="text-xs font-bold uppercase tracking-wider opacity-70">Competência</p>
+                      <h3 class="text-xl font-bold mt-1">{{ analysis.competence }}</h3>
+                    </div>
+                  </div>
+                  <div class="bg-white/50 p-4 rounded-lg backdrop-blur-sm border border-black/5">
+                    <h4 class="font-bold text-sm mb-2">Ação Recomendada:</h4>
+                    <p class="text-sm font-medium whitespace-pre-line">{{ getRecommendedAction(analysis.riskLevel) }}</p>
+                  </div>
+              </div>
+
+              <!-- Verification/Justification Area -->
+              <div class="bg-white rounded-xl shadow-sm p-5">
+                <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100 pb-3 mb-4">Análise e Verificação</h3>
+                
+                @if (analysis.override; as override) {
+                  <div class="mb-4 p-4 rounded-lg bg-purple-50 border-l-4 border-purple-500">
+                    <h4 class="font-bold text-purple-900 flex items-center gap-2 mb-2">
+                      <span class="material-symbols-outlined">gavel</span>
+                      Alteração Manual (Poder de Polícia)
+                    </h4>
+                    <p class="text-sm text-slate-700 mb-1">
+                      <strong class="font-semibold">Risco Original (Automático):</strong> 
+                      <span [class]="getBadgeClass(override.originalRisk)">{{ override.originalRisk }}</span>
+                    </p>
+                     <p class="text-sm text-slate-700 mb-2">
+                      <strong class="font-semibold">Novo Risco (Manual):</strong> 
+                      <span [class]="getBadgeClass(override.manualRisk)">{{ override.manualRisk }}</span>
+                    </p>
+                    <p class="text-xs font-bold text-slate-500 uppercase">Justificativa:</p>
+                    <blockquote class="text-sm text-slate-800 mt-1 border-l-2 border-slate-300 pl-3 italic">
+                      {{ override.reason }}
+                    </blockquote>
+                  </div>
+                }
+
+                @if (analysisSummary(); as summary) {
+                  <div class="space-y-4 text-sm">
+                    <div class="flex items-start gap-3 p-3 bg-slate-50 rounded-lg">
+                      <span class="material-symbols-outlined text-lg text-blue-500 mt-0.5">help</span>
+                      <p class="text-slate-700"><strong class="font-bold text-slate-900">Risco:</strong> {{ summary.riskReason }}</p>
+                    </div>
+                     <div class="flex items-start gap-3 p-3 bg-slate-50 rounded-lg">
+                       <span class="material-symbols-outlined text-lg text-blue-500 mt-0.5">gavel</span>
+                      <p class="text-slate-700"><strong class="font-bold text-slate-900">Competência:</strong> {{ summary.competenceReason }}</p>
+                    </div>
+                     <div class="flex items-start gap-3 p-3 bg-slate-50 rounded-lg">
+                       <span class="material-symbols-outlined text-lg text-blue-500 mt-0.5">foundation</span>
+                      <p class="text-slate-700"><strong class="font-bold text-slate-900">PBA:</strong> {{ summary.pbaReason }}</p>
+                    </div>
+                  </div>
+                }
+              </div>
+
+              <!-- CNAE Table -->
+              <div class="bg-white rounded-xl shadow-sm overflow-hidden">
+                 <table class="w-full text-sm text-left">
+                   <thead class="text-xs text-slate-500 bg-slate-50 uppercase"><tr><th class="px-6 py-3">Código</th><th class="px-6 py-3">Descrição</th><th class="px-6 py-3">Risco</th></tr></thead>
+                   <tbody class="divide-y divide-slate-100">
+                     @for (detail of analysis.cnaeDetails; track detail.code) {
+                       <tr [class]="'transition-colors ' + (detail.code === analysisSummary()?.determiningRiskCnae ? 'bg-blue-50 border-l-4 border-blue-500' : (detail.risk === 'INDEFINIDO' ? 'bg-orange-50' : ''))">
+                         <td class="px-6 py-4 font-mono">{{ detail.code | slice:0:7 }}</td>
+                         <td class="px-6 py-4">
+                           {{ getCnaeDescription(detail.code) || '...' }}
+                           @if (detail.risk === 'INDEFINIDO') {
+                             <div class="text-[10px] text-orange-600 font-bold mt-1">ATIVIDADE NÃO CATALOGADA</div>
+                           }
+                         </td>
+                         <td class="px-6 py-4"><span [class]="getBadgeClass(detail.risk)">{{ detail.risk }}</span></td>
+                       </tr>
+                     }
+                   </tbody>
+                 </table>
+              </div>
+
+              <!-- ACTIONS -->
+              <div class="flex gap-3 flex-wrap pt-4 items-center">
+                  <button 
+                    (click)="openPreview('technical')" 
+                    [disabled]="analysis.riskLevel === 'PENDENTE DE ANÁLISE'"
+                    [title]="analysis.riskLevel === 'PENDENTE DE ANÁLISE' ? 'Geração bloqueada devido a CNAEs não cadastrados' : 'Gerar Declaração de Enquadramento'"
+                    class="bg-white text-slate-900 px-6 py-3 rounded-lg font-bold text-sm shadow-sm hover:bg-slate-50 flex items-center gap-2 border border-slate-200 disabled:opacity-50 disabled:cursor-not-allowed">
+                    <span class="material-symbols-outlined text-sm">assignment</span> Declaração
+                  </button>
+                  
+                  @if (analysis.riskLevel === 'MÉDIO') {
+                    <button (click)="openPreview('responsibility')" class="bg-white text-slate-900 px-6 py-3 rounded-lg font-bold text-sm shadow-sm hover:bg-slate-50 flex items-center gap-2 border border-slate-200">
+                      <span class="material-symbols-outlined text-sm">edit_document</span> Termo de Respons.
+                    </button>
+                  }
+
+                  <button (click)="openPreview('cadastral')" class="bg-white text-slate-900 px-6 py-3 rounded-lg font-bold text-sm shadow-sm hover:bg-slate-50 flex items-center gap-2 border border-slate-200">
+                    <span class="material-symbols-outlined text-sm">badge</span> Ficha Cadastral
+                  </button>
+                  
+                  <div class="ml-auto flex gap-3">
+                     <button (click)="openOverrideModal()" class="bg-white text-purple-700 px-4 py-3 rounded-lg font-bold text-sm shadow-sm hover:bg-purple-50 flex items-center gap-2 border border-purple-200">
+                       <span class="material-symbols-outlined text-sm">gavel</span> Alterar Classificação
+                     </button>
+                     <button (click)="saveProcess()" class="bg-[#0f172a] text-white px-8 py-3 rounded-lg font-bold text-sm shadow-lg hover:bg-slate-800 flex items-center gap-2">
+                       <span class="material-symbols-outlined text-sm">save</span> Salvar
+                     </button>
+                  </div>
+              </div>
+            </div>
+          }
+        }
+      </div>
+    }
+
+    <!-- HISTORY VIEW -->
+    @if (view === 'history') {
+      <div class="animate-fade-in max-w-5xl mx-auto">
+        <header class="mb-8">
+          <h2 class="text-2xl font-bold text-slate-800">Histórico de Processos</h2>
+          <p class="text-slate-500">Registros de análises realizadas</p>
+        </header>
+
+        <div class="bg-white p-4 rounded-xl shadow-sm mb-6 flex gap-3">
+           <div class="relative flex-1">
+             <span class="material-symbols-outlined absolute left-3 top-2.5 text-slate-400">search</span>
+             <input 
+               [ngModel]="historySearchTerm()"
+               (ngModelChange)="historySearchTerm.set($event)"
+               type="text" 
+               placeholder="Buscar por CNPJ ou Razão Social..." 
+               class="w-full border border-slate-200 rounded-lg pl-10 pr-4 py-2 outline-none focus:ring-2 focus:ring-blue-100"
+             >
+           </div>
+        </div>
+
+        <div class="space-y-4">
+          @for (item of filteredHistory(); track item.id) {
+            <div class="bg-white border border-slate-100 rounded-xl p-5 shadow-sm hover:shadow-md transition-all flex flex-col md:flex-row justify-between gap-4 cursor-pointer" (click)="loadProcess(item)">
+               <div class="flex-1">
+                  <div class="flex items-center gap-2 mb-1">
+                     @if(item.riskAnalysis.override) {
+                        <span class="material-symbols-outlined text-purple-500" title="Classificação Manual">verified_user</span>
+                     }
+                     <h3 class="font-bold text-slate-800">{{ item.company.razao_social }}</h3>
+                     <span [class]="getBadgeClass(item.riskAnalysis.riskLevel)">{{ item.riskAnalysis.riskLevel }}</span>
+                  </div>
+                  <p class="text-xs font-mono text-slate-500">{{ item.id | slice:0:18 }}</p>
+                  <p class="text-xs text-slate-400 mt-2">Salvo em: {{ formatDate(item.timestamp) }}</p>
+               </div>
+               
+               <div class="flex items-center gap-3">
+                  <button (click)="loadProcess(item)" class="text-blue-600 hover:bg-blue-50 px-4 py-2 rounded-lg text-sm font-bold">Ver Detalhes</button>
+                  <button (click)="requestDelete($event, item.id)" class="text-red-500 hover:bg-red-50 p-2 rounded-lg flex items-center justify-center transition-colors">
+                     <span class="material-symbols-outlined">delete</span>
+                  </button>
+               </div>
+            </div>
+          } @empty {
+            <div class="text-center py-12 text-slate-400 bg-slate-50 rounded-xl border border-slate-200 border-dashed">
+               <p>Nenhum histórico encontrado.</p>
+            </div>
+          }
+        </div>
+      </div>
+    }
+  </main>
+</div>
+
+<!-- REPORT PREVIEW & PRINT LAYOUTS -->
+@if (showReportPreview() && companyData() && riskResult()) {
+  <!-- Modal Overlay for Preview -->
+  <div class="report-overlay">
+    
+    <!-- Toolbar (Close / Print) - Hidden on Print -->
+    <div class="report-toolbar fixed top-5 right-5 z-50 flex gap-3 animate-fade-in">
+       <button (click)="copyReportToClipboard()" class="bg-white text-slate-700 px-4 py-3 rounded-full font-bold shadow-lg hover:bg-slate-50 flex items-center gap-2 border border-slate-200" title="Copiar texto para área de transferência">
+          <span class="material-symbols-outlined">content_copy</span>
+          Copiar Texto
+       </button>
+       <button (click)="triggerPrint()" class="bg-[#004a99] text-white px-6 py-3 rounded-full font-bold shadow-lg hover:bg-blue-800 flex items-center gap-2 transition-transform hover:scale-105">
+          <span class="material-symbols-outlined">print</span>
+          Imprimir / Salvar PDF
+       </button>
+       <button (click)="closePreview()" class="bg-white text-slate-700 px-4 py-3 rounded-full font-bold shadow-lg hover:bg-slate-100 flex items-center gap-2">
+          <span class="material-symbols-outlined">close</span>
+          Fechar
+       </button>
+    </div>
+
+    <!-- Paper Document -->
+    <div class="report-paper">
+      
+      <!-- LAYOUT 1: DECLARAÇÃO DE ENQUADRAMENTO SANITÁRIO (Novo Modelo) -->
+      @if (printMode() === 'technical') {
+        
+        <!-- CABEÇALHO INSTITUCIONAL -->
+        <div class="header-institucional">
+            <h1>Município de Perobal - Paraná</h1>
+            <h2>Secretaria Municipal de Saúde</h2>
+            <h2 style="font-weight:700;">Diretoria de Vigilância em Saúde</h2>
+        </div>
+
+        <!-- TÍTULO DO DOCUMENTO -->
+        <div class="titulo-documento">
+            <h3>DECLARAÇÃO DE ENQUADRAMENTO SANITÁRIO</h3>
+            <div class="subtitulo">
+                Base Legal: Resolução SESA/PR nº 1034/2020 e Lei de Liberdade Econômica (Lei nº 13.874/2019)
+            </div>
+        </div>
+
+        <!-- CONTEÚDO PRINCIPAL -->
+        <div class="conteudo">
+            <p>
+                A <span class="destaque">DIRETORIA DE VIGILÂNCIA EM SAÚDE DO MUNICÍPIO DE PEROBAL/PR</span>, no exercício de suas atribuições legais, 
+                <strong>DECLARA</strong> para os devidos fins que:
+            </p>
+            
+            <p>
+                O estabelecimento <span class="destaque">{{ companyData()!.razao_social }}</span>, 
+                inscrito no CNPJ sob o nº <span class="destaque">{{ formatCnpj(companyData()!.cnpj) }}</span>, 
+                localizado na <span class="destaque">{{ companyData()!.logradouro }}, {{ companyData()!.numero }} - {{ companyData()!.bairro }}, Perobal/PR</span>, 
+                após análise técnica das atividades econômicas constantes em seu cadastro, 
+                <strong>ENQUADRA-SE NA SEGUINTE CLASSIFICAÇÃO DE RISCO SANITÁRIO</strong>:
+            </p>
+            
+            <!-- BOX DE CLASSIFICAÇÃO DE RISCO -->
+            <div class="risco-box">
+                <div style="font-size: 10px; font-weight: 700; text-transform: uppercase;">
+                    CLASSIFICAÇÃO DE RISCO
+                </div>
+                <div class="risco-nivel" [style.color]="getRiskColor(riskResult()!.riskLevel)">
+                    {{ riskResult()!.riskLevel }}
+                </div>
+                <div style="font-size: 10px;">
+                    @if (riskResult()!.override) {
+                      (Classificação Manualmente Alterada)
+                    } @else {
+                      Conforme matriz de risco da Resolução SESA/PR nº 1034/2020
+                    }
+                </div>
+            </div>
+
+            @if (riskResult()!.override; as override) {
+              <div class="procedimento" style="margin-top: 0; margin-bottom: 20px; border-color: #7e22ce;">
+                  <div style="font-weight: 700; margin-bottom: 5px; color: #581c87;">
+                      OBSERVAÇÃO DE ALTERAÇÃO MANUAL (PODER DE POLÍCIA):
+                  </div>
+                  <p style="font-size: 10px; margin: 0;"><strong>Risco Original (Automático):</strong> {{ override.originalRisk }}</p>
+                  <p style="font-size: 10px; margin: 0;"><strong>Novo Risco (Definido pelo Fiscal):</strong> <span style="font-weight: 700;">{{ override.manualRisk }}</span></p>
+                  <p style="font-size: 10px; margin-top: 4px;"><strong>Justificativa:</strong> {{ override.reason }}</p>
+              </div>
+            }
+            
+            <p>
+                <strong>Atividades Econômicas Identificadas (CNAEs):</strong>
+            </p>
+            
+            <div class="cnaes-lista">
+                @for (item of riskResult()!.cnaeDetails; track item.code) {
+                  <div class="cnae-item">
+                     <span class="cnae-codigo">{{ item.code | slice:0:7 }}</span> - {{ getCnaeDescription(item.code) || 'Descrição indisponível' }}
+                     <span [class]="getBadgeClass(item.risk)" style="margin-left: 5px;">{{ item.risk }}</span>
+                  </div>
+                }
+            </div>
+
+            @if (riskResult()!.resolvedCondition; as resolved) {
+              <div class="procedimento" style="margin-top: 0; margin-bottom: 20px;">
+                  <div style="font-weight: 700; margin-bottom: 5px; color: #003366;">
+                      OBSERVAÇÕES DA ANÁLISE AUTOMÁTICA:
+                  </div>
+                  <p style="font-size: 10px; margin: 0;"><strong>Pergunta:</strong> "{{ resolved.question }}"</p>
+                  <p style="font-size: 10px; margin: 0;"><strong>Resposta Fornecida:</strong> <span style="font-weight: 700;">{{ resolved.answer ? 'Sim' : 'Não' }}</span></p>
+              </div>
+            }
+            
+            <p>
+                A presente classificação tem por base a análise das atividades econômicas registradas no Cadastro Nacional da Pessoa Jurídica - CNPJ, 
+                conforme consulta realizada em <span>{{ getDateTime() }}</span>.
+            </p>
+            
+            <!-- PROCEDIMENTO -->
+            <div class="procedimento">
+                <div style="font-weight: 700; margin-bottom: 5px; color: #003366;">
+                    PROCEDIMENTO APLICÁVEL:
+                </div>
+                <div [innerHTML]="getProcedimentoText(riskResult()!.riskLevel)"></div>
+            </div>
+            
+            <p style="margin-top: 20px;">
+                Esta declaração não dispensa o cumprimento das normas sanitárias vigentes, 
+                mantendo-se a obrigatoriedade de adequação às condições técnicas e legais 
+                estabelecidas pela legislação sanitária municipal, estadual e federal.
+            </p>
+            
+            <p style="font-style: italic; font-size: 10px; margin-top: 25px;">
+                Perobal/PR, <span>{{ getCurrentDate() }}</span>.
+            </p>
+        </div>
+
+        <!-- ASSINATURAS -->
+        <div class="assinaturas">
+            <div class="linha-assinatura">
+                <div class="linha">
+                    <br><br>
+                    __________________________________________<br>
+                    <strong>Responsável Legal / Declarante</strong><br>
+                    <span style="font-size: 8px;">
+                        Declaro a veracidade das informações fornecidas.
+                    </span>
+                </div>
+            </div>
+            
+            <div class="linha-assinatura">
+                <div class="linha">
+                    <br><br>
+                    __________________________________________<br>
+                    <strong>Rafael Amaro Silvério</strong><br>
+                    Diretor de Vigilância em Saúde<br>
+                    Município de Perobal/PR
+                </div>
+            </div>
+        </div>
+
+        <!-- RODAPÉ -->
+        <div class="rodape">
+            Declaração gerada eletronicamente pelo Sistema de Vigilância Sanitária - Perobal/PR<br>
+            Vigilância em Saúde • Av. Paraná, 1031 - Centro • Perobal/PR<br>
+            Documento válido apenas para fins de enquadramento sanitário inicial | Sistema desenvolvido por Rafael Amaro
+        </div>
+      }
+  
+      <!-- LAYOUT 2: FICHA CADASTRAL (Estilo Receita Federal) -->
+      @if (printMode() === 'cadastral') {
+         <header class="cad-header">
+            <div class="flex justify-center mb-2"><img src="https://i.postimg.cc/529vS7wJ/brasao-municipio.png" style="height: 40px; width: auto;"></div>
+            <h1 style="font-family: 'Roboto Slab', serif; font-weight: bold; font-size: 14px; text-transform: uppercase;">Comprovante de Inscrição e de Situação Cadastral</h1>
+            <p style="font-size: 9px;">Consulta realizada em {{ getDateTime() }}</p>
+         </header>
+  
+         <div class="cad-section-title">1. Identificação</div>
+         <div class="cad-grid">
+           <div class="col-span-3 cad-field"><span class="cad-label">Número de Inscrição</span><span class="cad-value">{{ formatCnpj(companyData()!.cnpj) }}</span></div>
+           <div class="col-span-3 cad-field"><span class="cad-label">Data de Abertura</span><span class="cad-value">Consultar RFB</span></div>
+           <div class="col-span-6 cad-field"><span class="cad-label">Matriz/Filial</span><span class="cad-value">{{ companyData()!.cnpj.endsWith('0001') ? 'MATRIZ' : 'FILIAL' }}</span></div>
+         </div>
+  
+         <div class="cad-grid">
+           <div class="col-span-12 cad-field"><span class="cad-label">Nome Empresarial</span><span class="cad-value">{{ companyData()!.razao_social }}</span></div>
+         </div>
+         
+         <div class="cad-grid">
+           <div class="col-span-12 cad-field"><span class="cad-label">Título do Estabelecimento (Nome de Fantasia)</span><span class="cad-value">{{ companyData()!.nome_fantasia || '**********' }}</span></div>
+         </div>
+  
+         <div class="cad-section-title">2. Atividades Econômicas</div>
+         <div class="cad-field mb-2">
+           <span class="cad-label">Código e Descrição da Atividade Econômica Principal</span>
+           <span class="cad-value">{{ companyData()!.cnae_fiscal }} - {{ companyData()!.cnae_fiscal_descricao }}</span>
+         </div>
+         <div class="cad-field">
+           <span class="cad-label">Código e Descrição das Atividades Econômicas Secundárias</span>
+           <div style="border: 1px solid #e9ecef; background: #f8f9fa; padding: 4px; border-radius: 2px;">
+              @for (sec of companyData()!.cnaes_secundarios; track sec.codigo) {
+                 <div style="font-size: 9px; margin-bottom: 2px;">• <strong>{{ sec.codigo }}</strong> - {{ sec.descricao }}</div>
+              } @empty {
+                <span style="font-size: 9px;">Não informada</span>
+              }
+           </div>
+         </div>
+  
+         <div class="cad-section-title">3. Endereço e Contato</div>
+         <div class="cad-grid">
+            <div class="col-span-10 cad-field"><span class="cad-label">Logradouro</span><span class="cad-value">{{ companyData()!.logradouro }}</span></div>
+            <div class="col-span-2 cad-field"><span class="cad-label">Número</span><span class="cad-value">{{ companyData()!.numero }}</span></div>
+         </div>
+         <div class="cad-grid">
+            <div class="col-span-4 cad-field"><span class="cad-label">Bairro/Distrito</span><span class="cad-value">{{ companyData()!.bairro }}</span></div>
+            <div class="col-span-6 cad-field"><span class="cad-label">Município</span><span class="cad-value">{{ companyData()!.municipio }}</span></div>
+            <div class="col-span-2 cad-field"><span class="cad-label">UF</span><span class="cad-value">{{ companyData()!.uf }}</span></div>
+         </div>
+  
+         <div class="cad-section-title">4. Situação Cadastral</div>
+         <div class="cad-grid">
+            <div class="col-span-4 cad-field">
+               <span class="cad-label">Situação Cadastral</span>
+               <span class="cad-value">
+                  <span [class]="companyData()!.descricao_situacao_cadastral === 'ATIVA' ? 'cad-status status-ativa' : 'cad-status status-inativa'">
+                     {{ companyData()!.descricao_situacao_cadastral }}
+                  </span>
+               </span>
+            </div>
+            <div class="col-span-4 cad-field"><span class="cad-label">Data da Situação</span><span class="cad-value">Consultar RFB</span></div>
+            <div class="col-span-4 cad-field"><span class="cad-label">Motivo de Situação</span><span class="cad-value">**********</span></div>
+         </div>
+  
+         <div class="mt-8 border-t border-gray-300 pt-2">
+           <p class="text-[8px] text-gray-500 text-center uppercase font-bold">Aprovado pela Instrução Normativa RFB nº 1.863, de 27 de dezembro de 2018.</p>
+           <p class="text-[8px] text-gray-500 text-center">Emitido no âmbito do convênio Redesim/Município de Perobal.</p>
+         </div>
+      }
+
+      <!-- LAYOUT 3: TERMO DE RESPONSABILIDADE SANITÁRIA -->
+      @if (printMode() === 'responsibility') {
+        <div class="header-institucional">
+            <h1>Município de Perobal - Paraná</h1>
+            <h2>Secretaria Municipal de Saúde</h2>
+            <h2 style="font-weight:700;">Diretoria de Vigilância em Saúde</h2>
+        </div>
+
+        <div class="titulo-documento">
+            <h3>TERMO DE CIÊNCIA E RESPONSABILIDADE SANITÁRIA</h3>
+            <div class="subtitulo">
+                Para Atividades de Médio Risco (Licenciamento Simplificado)
+            </div>
+        </div>
+
+        <div class="conteudo">
+            <p>
+                Eu, ______________________________________________________________________, portador(a) do CPF nº __________________________, na qualidade de Responsável Legal pelo estabelecimento <span class="destaque">{{ companyData()!.razao_social }}</span>, inscrito no CNPJ sob o nº <span class="destaque">{{ formatCnpj(companyData()!.cnpj) }}</span>, DECLARO, para fins de obtenção da Licença Sanitária Simplificada, que tenho pleno conhecimento e me comprometo a cumprir integralmente as normas sanitárias vigentes aplicáveis às minhas atividades.
+            </p>
+            <p>
+                DECLARO ainda que o estabelecimento atende a todos os requisitos de boas práticas operacionais, higiene, saúde e segurança, e que qualquer alteração nas atividades ou na estrutura física que implique em agravo de risco sanitário será previamente comunicada à autoridade sanitária local.
+            </p>
+            
+            <p style="font-weight: 700; margin-top: 20px;">
+                Estou ciente de que a falsidade nesta declaração pode resultar em sanções administrativas, civis e criminais, incluindo a cassação da licença sanitária.
+            </p>
+
+             <p style="font-style: italic; font-size: 10px; margin-top: 35px;">
+                Perobal/PR, <span>{{ getCurrentDate() }}</span>.
+            </p>
+        </div>
+
+        <div class="assinaturas" style="margin-top: 80px;">
+             <div class="linha-assinatura" style="width: 100%;">
+                <div class="linha">
+                    <br><br>
+                    __________________________________________<br>
+                    <strong>Responsável Legal pela Empresa</strong><br>
+                    <span style="font-size: 8px;">{{ companyData()!.razao_social }}</span>
+                </div>
+            </div>
+        </div>
+        
+        <div class="rodape">
+            Este termo é parte integrante do processo de Licenciamento Sanitário Simplificado.
+        </div>
+      }
+    </div>
+  </div>
+}
+
+<!-- DELETE CONFIRMATION MODAL -->
+@if (showDeleteModal()) {
+  <div class="fixed inset-0 bg-black/50 z-[100] flex items-center justify-center p-4 animate-fade-in backdrop-blur-sm">
+    <div class="bg-white rounded-xl shadow-2xl w-full max-w-md overflow-hidden transform transition-all scale-100">
+      <div class="bg-red-50 p-6 flex flex-col items-center text-center border-b border-red-100">
+        <div class="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center mb-4">
+          <span class="material-symbols-outlined text-red-600 text-3xl">warning</span>
+        </div>
+        <h3 class="text-xl font-bold text-gray-900">Confirmar Exclusão</h3>
+        <p class="text-sm text-gray-500 mt-2">
+          Tem certeza que deseja remover este registro do histórico? Esta ação não pode ser desfeita.
+        </p>
+      </div>
+      <div class="p-6 bg-white flex gap-3 justify-center">
+        <button (click)="closeDeleteModal()" class="flex-1 px-4 py-2 bg-white text-gray-700 border border-gray-300 rounded-lg font-medium hover:bg-gray-50 transition-colors focus:ring-2 focus:ring-offset-2 focus:ring-gray-200">
+          Cancelar
+        </button>
+        <button (click)="confirmDelete()" class="flex-1 px-4 py-2 bg-red-600 text-white rounded-lg font-medium hover:bg-red-700 transition-colors focus:ring-2 focus:ring-offset-2 focus:ring-red-500 shadow-sm">
+          Sim, Excluir
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- CONDITIONED RISK MODAL -->
+@if (riskResult(); as analysis) {
+  @if (analysis.riskLevel === 'CONDICIONADO' && analysis.conditionedRule && !analysis.resolvedCondition; as rule) {
+    <div class="fixed inset-0 bg-black/60 z-[100] flex items-center justify-center p-4 animate-fade-in backdrop-blur-sm">
+      <div class="bg-white rounded-xl shadow-2xl w-full max-w-lg overflow-hidden transform transition-all scale-100">
+        <div class="bg-slate-50 p-6 border-b border-slate-200">
+          <div class="flex items-center gap-4">
+            <div class="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center flex-shrink-0">
+              <span class="material-symbols-outlined text-blue-600 text-3xl">help_center</span>
+            </div>
+            <div>
+              <h3 class="text-xl font-bold text-slate-800">Análise Condicionada</h3>
+              <p class="text-sm text-slate-500 mt-1">
+                A atividade <span class="font-bold">{{ rule.cnae }}</span> requer uma informação adicional para determinar o risco.
+              </p>
+            </div>
+          </div>
+        </div>
+        <div class="p-6">
+          <p class="text-base text-slate-600 font-medium mb-2">Por favor, responda à seguinte pergunta:</p>
+          <p class="bg-slate-50 border border-slate-200 rounded-lg p-4 text-center text-lg text-slate-800 font-semibold">
+            "{{ rule.question }}"
+          </p>
+        </div>
+        <div class="p-6 bg-slate-50 flex gap-4 justify-end">
+          <button (click)="resolveCondition(false)" class="flex-1 sm:flex-none px-6 py-3 bg-white text-slate-800 border border-slate-300 rounded-lg font-bold hover:bg-slate-100 transition-colors">
+            Não
+          </button>
+          <button (click)="resolveCondition(true)" class="flex-1 sm:flex-none px-6 py-3 bg-[#004a99] text-white rounded-lg font-bold hover:bg-blue-800 transition-colors shadow-sm">
+            Sim
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+}
+
+<!-- MANUAL OVERRIDE MODAL -->
+@if (showOverrideModal()) {
+  <div class="fixed inset-0 bg-black/60 z-[100] flex items-center justify-center p-4 animate-fade-in backdrop-blur-sm">
+    <div class="bg-white rounded-xl shadow-2xl w-full max-w-lg overflow-hidden transform transition-all scale-100">
+      <div class="bg-slate-50 p-6 border-b border-slate-200">
+        <div class="flex items-center gap-4">
+          <div class="w-12 h-12 bg-purple-100 rounded-full flex items-center justify-center flex-shrink-0">
+            <span class="material-symbols-outlined text-purple-600 text-3xl">gavel</span>
+          </div>
+          <div>
+            <h3 class="text-xl font-bold text-slate-800">Alteração Manual de Risco</h3>
+            <p class="text-sm text-slate-500 mt-1">
+              Exercendo o Poder de Polícia Administrativa.
+            </p>
+          </div>
+        </div>
+      </div>
+      <div class="p-6 space-y-4">
+        <div>
+          <label class="block text-sm font-medium text-slate-700 mb-1">Nova Classificação de Risco</label>
+          <select [ngModel]="selectedManualRisk()" (ngModelChange)="selectedManualRisk.set($event)" class="w-full border border-slate-300 rounded-lg p-2 focus:ring-2 focus:ring-purple-500 outline-none">
+            <option [ngValue]="null" disabled>Selecione o novo risco...</option>
+            <option value="BAIXO">Baixo Risco</option>
+            <option value="MÉDIO">Médio Risco</option>
+            <option value="ALTO">Alto Risco</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-slate-700 mb-1">Justificativa (Obrigatória)</label>
+          <textarea 
+            [ngModel]="manualOverrideReason()"
+            (ngModelChange)="manualOverrideReason.set($event)"
+            rows="4"
+            class="w-full border border-slate-300 rounded-lg p-2 focus:ring-2 focus:ring-purple-500 outline-none"
+            placeholder="Ex: A atividade real inspecionada no local (clínica de estética com procedimentos invasivos) diverge do CNAE de consultoria registrado."
+          ></textarea>
+        </div>
+      </div>
+      <div class="p-6 bg-slate-50 flex gap-4 justify-end">
+        <button (click)="closeOverrideModal()" class="flex-1 sm:flex-none px-6 py-3 bg-white text-slate-800 border border-slate-300 rounded-lg font-bold hover:bg-slate-100 transition-colors">
+          Cancelar
+        </button>
+        <button (click)="applyManualOverride()" [disabled]="!selectedManualRisk() || !manualOverrideReason().trim()" class="flex-1 sm:flex-none px-6 py-3 bg-purple-700 text-white rounded-lg font-bold hover:bg-purple-800 transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed">
+          Salvar Alteração
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- MISSING CNAES REPORT MODAL -->
+@if (showMissingCnaesReport()) {
+  <div class="fixed inset-0 bg-black/50 z-[100] flex items-center justify-center p-4 animate-fade-in backdrop-blur-sm">
+    <div class="bg-white rounded-xl shadow-2xl w-full max-w-3xl overflow-hidden transform transition-all scale-100 flex flex-col" style="height: 90vh;">
+      <div class="bg-slate-50 p-6 flex justify-between items-center border-b border-slate-200">
+        <div>
+          <h3 class="text-xl font-bold text-gray-900">Relatório de CNAEs Pendentes</h3>
+          <p class="text-sm text-gray-500 mt-1">
+            CNAEs encontrados em consultas que não possuem classificação na base de dados.
+          </p>
+        </div>
+        <button (click)="closeMissingCnaesReport()" class="text-slate-400 hover:text-slate-600">
+          <span class="material-symbols-outlined text-2xl">close</span>
+        </button>
+      </div>
+      <div class="p-6 flex-grow overflow-y-auto">
+        @if (missingCnaes().length > 0) {
+          <table class="w-full text-left text-sm">
+            <thead class="bg-slate-100">
+              <tr>
+                <th class="px-4 py-2 font-bold text-slate-600">CNAE</th>
+                <th class="px-4 py-2 font-bold text-slate-600">Descrição (ReceitaWS)</th>
+                <th class="px-4 py-2 font-bold text-slate-600">Encontrado em</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              @for (cnae of missingCnaes(); track cnae.code) {
+                <tr class="hover:bg-slate-50">
+                  <td class="px-4 py-3 font-mono">{{ cnae.code }}</td>
+                  <td class="px-4 py-3">{{ cnae.description }}</td>
+                  <td class="px-4 py-3">
+                    <p class="font-bold text-slate-800">{{ cnae.foundIn.name }}</p>
+                    <p class="text-xs text-slate-500 font-mono">{{ formatCnpj(cnae.foundIn.cnpj) }}</p>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        } @else {
+          <div class="h-full flex flex-col items-center justify-center text-center text-slate-500 p-8">
+            <span class="material-symbols-outlined text-5xl text-green-500 mb-4">check_circle</span>
+            <h4 class="font-bold text-lg text-slate-700">Tudo Certo!</h4>
+            <p>Nenhum CNAE pendente de classificação foi encontrado no histórico de processos salvos.</p>
+          </div>
+        }
+      </div>
+      @if (missingCnaes().length > 0) {
+        <div class="p-6 bg-slate-50 flex gap-3 justify-end border-t border-slate-200">
+          <button (click)="closeMissingCnaesReport()" class="px-4 py-2 bg-white text-gray-700 border border-gray-300 rounded-lg font-medium hover:bg-gray-50">
+            Fechar
+          </button>
+          <button (click)="exportMissingCnaesCSV()" class="px-4 py-2 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 flex items-center gap-2">
+            <span class="material-symbols-outlined text-base">download</span>
+            Exportar CSV
+          </button>
+        </div>
+      }
+    </div>
+  </div>
+}
