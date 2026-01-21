@@ -1,186 +1,199 @@
-import { Injectable } from '@angular/core';
-import { CnaeRule, getCnaeRule } from '../data/cnae-db';
+
+import { Injectable, inject, signal, computed } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { firstValueFrom } from 'rxjs';
+
+export interface CnaeRule {
+  cnae: string;
+  description: string;
+  risk: 'BAIXO' | 'MÉDIO' | 'ALTO' | 'CONDICIONADO';
+  competencePorte1: 'MUNICÍPIO' | 'ESTADO';
+  requiresPba: boolean;
+  question?: string;
+  riskIfYes?: 'ALTO' | 'MÉDIO' | 'BAIXO';
+  riskIfNo?: 'ALTO' | 'MÉDIO' | 'BAIXO';
+}
 
 export type RiskLevel = 'BAIXO' | 'MÉDIO' | 'ALTO' | 'CONDICIONADO' | 'INDEFINIDO' | 'PENDENTE DE ANÁLISE';
+
+export interface PendingResolution {
+  cnae: string;
+  description: string;
+  type: 'CONDITION'; 
+  question: string;
+  rule: CnaeRule;
+}
 
 export interface RiskAnalysisResult {
   riskLevel: RiskLevel;
   competence: 'MUNICÍPIO' | 'ESTADO' | 'ANÁLISE MANUAL';
   requiresPba: boolean;
-  cnaeDetails: { code: string; risk: string; sourceRule?: CnaeRule }[];
-  conditionedRule?: CnaeRule;
-  resolvedCondition?: { question: string; answer: boolean };
+  cnaeDetails: { 
+    code: string; 
+    risk: string; 
+    sourceRule?: CnaeRule; 
+    resolved?: boolean;
+    isFallback?: boolean; // Indica se foi aplicada a regra de analogia (CNAE desconhecido)
+    description?: string;
+  }[];
+  pendingResolutions: PendingResolution[]; 
   override?: {
     originalRisk: RiskLevel;
     manualRisk: RiskLevel;
     reason: string;
   };
+  observation?: string;
 }
 
 @Injectable({
   providedIn: 'root'
 })
 export class RiskService {
+  private http = inject(HttpClient);
+  // Mapa otimizado: Chave = CNAE apenas números, Valor = Regra
+  private rulesMap = new Map<string, CnaeRule>();
+  private rulesLoaded = signal(false);
+
+  public cnaeRulesCount = computed(() => this.rulesMap.size);
+
+  constructor() {
+    this.loadCnaeRules();
+  }
+
+  private normalizeCnae(cnae: string): string {
+    // Remove tudo que não for dígito
+    return String(cnae).replace(/[^\d]/g, '');
+  }
+
+  private async loadCnaeRules(): Promise<void> {
+    try {
+      const rules = await firstValueFrom(this.http.get<CnaeRule[]>('assets/cnae-rules.json'));
+      
+      this.rulesMap.clear();
+      rules.forEach(rule => {
+        // Normaliza a chave ao carregar para garantir o match
+        const cleanKey = this.normalizeCnae(rule.cnae);
+        if (cleanKey) {
+          this.rulesMap.set(cleanKey, rule);
+        }
+      });
+      
+      this.rulesLoaded.set(true);
+      console.log(`Regras carregadas e indexadas: ${this.rulesMap.size}`);
+    } catch (error) {
+      console.error('Falha ao carregar as regras de CNAE do JSON.', error);
+    }
+  }
+
+  private getCnaeRule(code: string): CnaeRule | undefined {
+    const cleanCode = this.normalizeCnae(code);
+    return this.rulesMap.get(cleanCode);
+  }
 
   /**
-   * Analyzes a list of CNAEs to determine the overall risk, competence, and requirements.
+   * Analisa CNAEs com normalização rigorosa e Fallback Automático (Regra 1).
    */
-  analyze(cnaes: string[]): RiskAnalysisResult {
-    let highestRisk: RiskLevel = 'BAIXO';
-    let competence: 'MUNICÍPIO' | 'ESTADO' | 'ANÁLISE MANUAL' = 'MUNICÍPIO';
-    let requiresPba = false;
-    let conditionedRule: CnaeRule | undefined;
-    let hasUndefinedCnae = false;
-    let hasStateCompetence = false;
+  async analyze(cnaes: string[], userAnswers: Record<string, RiskLevel> = {}): Promise<RiskAnalysisResult> {
+    if (!this.rulesLoaded()) {
+      await this.loadCnaeRules();
+    }
 
-    // 1. Map details and check for undefined/unknown CNAEs
-    const details = cnaes.map(code => {
-      const rule = getCnaeRule(code);
-      const risk = rule ? rule.risk : 'INDEFINIDO'; 
+    let highestRisk: RiskLevel = 'BAIXO';
+    let hasStateCompetence = false;
+    let requiresPba = false;
+    let hasFallback = false;
+    
+    const details: any[] = [];
+    const pendingResolutions: PendingResolution[] = [];
+
+    for (const rawCode of cnaes) {
+      // Normaliza para busca (remove pontuação)
+      const cleanCode = this.normalizeCnae(rawCode);
+      const rule = this.rulesMap.get(cleanCode);
       
-      if (risk === 'INDEFINIDO') {
-        hasUndefinedCnae = true;
+      let risk: RiskLevel = 'BAIXO'; 
+      let isResolved = false;
+      let isFallback = false;
+      let description = '';
+
+      // 1. Verifica Respostas do Usuário (Se for um condicionado já respondido)
+      if (userAnswers[cleanCode]) {
+        risk = userAnswers[cleanCode];
+        isResolved = true;
+        description = rule?.description || 'Classificação Manual';
+        
+        if (rule) {
+           if (rule.requiresPba) requiresPba = true;
+           if (rule.competencePorte1 === 'ESTADO') hasStateCompetence = true;
+        }
+      } 
+      // 2. Regra Existente na Base
+      else if (rule) {
+        description = rule.description;
+        
+        if (rule.risk === 'CONDICIONADO') {
+          risk = 'CONDICIONADO';
+          pendingResolutions.push({
+            cnae: rawCode, // Mantém formatação original visual
+            description: rule.description,
+            type: 'CONDITION',
+            question: rule.question || 'Esta atividade possui condições específicas. O risco é Alto?',
+            rule: rule
+          });
+        } else {
+          risk = rule.risk;
+          if (rule.competencePorte1 === 'ESTADO') hasStateCompetence = true;
+          if (rule.requiresPba) requiresPba = true;
+        }
+      } 
+      // 3. FALLBACK AUTOMÁTICO (Regra 1: Analogia)
+      // Se não achou regra, define como MÉDIO automaticamente, sem perguntar.
+      else {
+        risk = 'MÉDIO';
+        isFallback = true;
+        hasFallback = true;
+        description = 'Atividade não catalogada (Classificação por Analogia)';
+        // Assume competência Municipal no fallback
       }
 
-      return { code, risk, sourceRule: rule };
-    });
+      details.push({ 
+        code: rawCode, // Exibe o código original
+        risk, 
+        sourceRule: rule, 
+        resolved: isResolved, 
+        isFallback,
+        description 
+      });
 
-    // 2. Safety Block: If any CNAE is unknown, force manual analysis.
-    if (hasUndefinedCnae) {
+      // Cálculo de Risco Máximo
+      if (risk === 'ALTO') highestRisk = 'ALTO';
+      else if (risk === 'CONDICIONADO' && highestRisk !== 'ALTO') highestRisk = 'CONDICIONADO';
+      else if (risk === 'MÉDIO' && highestRisk !== 'ALTO' && highestRisk !== 'CONDICIONADO') highestRisk = 'MÉDIO';
+    }
+
+    if (pendingResolutions.length > 0) {
       return {
         riskLevel: 'PENDENTE DE ANÁLISE',
         competence: 'ANÁLISE MANUAL',
-        requiresPba: false,
+        requiresPba: requiresPba, 
         cnaeDetails: details,
-        conditionedRule: undefined
+        pendingResolutions,
+        observation: 'Necessário responder questionário de atividades condicionadas.'
       };
     }
 
-    // 3. Evaluate Risk Hierarchy and Competence Rules
-    for (const item of details) {
-      if (!item.sourceRule) continue;
-
-      const r = item.sourceRule;
-
-      // Competence Check: If ANY activity belongs to the State, the process belongs to the State.
-      if (r.competencePorte1 === 'ESTADO') {
-        hasStateCompetence = true;
-      }
-
-      // PBA Check: Cumulative requirement
-      if (r.requiresPba) {
-        requiresPba = true;
-      }
-
-      // Risk Hierarchy: ALTO > CONDICIONADO > MÉDIO > BAIXO
-      if (r.risk === 'ALTO') {
-        highestRisk = 'ALTO';
-      } 
-      else if (r.risk === 'CONDICIONADO') {
-        // Only set as conditioned if we haven't already found an ALTO risk
-        if (highestRisk !== 'ALTO') {
-          highestRisk = 'CONDICIONADO';
-          // We capture the first conditioned rule found to ask the user
-          if (!conditionedRule) {
-            conditionedRule = r; 
-          }
-        }
-      } 
-      else if (r.risk === 'MÉDIO') {
-        if (highestRisk !== 'ALTO' && highestRisk !== 'CONDICIONADO') {
-          highestRisk = 'MÉDIO';
-        }
-      }
-    }
-
-    // Final Competence Assignment
-    if (hasStateCompetence) {
-      competence = 'ESTADO';
+    let finalObservation = "Classificação automática via Regra SESA 1034/2020.";
+    if (hasFallback) {
+      finalObservation = "Classificação contém itens por analogia (Fallback: Médio). Verifique se necessário.";
     }
 
     return {
       riskLevel: highestRisk,
-      competence,
+      competence: hasStateCompetence ? 'ESTADO' : 'MUNICÍPIO',
       requiresPba,
       cnaeDetails: details,
-      conditionedRule
+      pendingResolutions: [],
+      observation: finalObservation
     };
-  }
-
-  /**
-   * Updates the analysis based on the user's answer to a conditioned risk question.
-   */
-  resolveCondition(currentAnalysis: RiskAnalysisResult, answerYes: boolean): RiskAnalysisResult {
-    if (!currentAnalysis.conditionedRule) return currentAnalysis;
-
-    const rule = currentAnalysis.conditionedRule;
-    
-    // Determine the specific risk for this rule based on the answer
-    // If answer is NO and riskIfNo is undefined, we default to BAIXO (Safest assumption for conditioned)
-    // unless the rule specifically says otherwise.
-    const resolvedRiskForThisRule = answerYes 
-      ? (rule.riskIfYes || 'ALTO') 
-      : (rule.riskIfNo || 'BAIXO');
-
-    // Create a new analysis object to avoid mutating the original
-    const newAnalysis: RiskAnalysisResult = {
-      ...currentAnalysis,
-      conditionedRule: undefined, // The condition is now resolved
-      cnaeDetails: [...currentAnalysis.cnaeDetails], // Shallow copy
-      resolvedCondition: {
-        question: rule.question || 'Condição resolvida.',
-        answer: answerYes
-      }
-    };
-
-    // Update the specific item in cnaeDetails to reflect the resolved risk
-    const detailIndex = newAnalysis.cnaeDetails.findIndex(d => d.code === rule.cnae);
-    if (detailIndex !== -1) {
-      newAnalysis.cnaeDetails[detailIndex] = {
-        ...newAnalysis.cnaeDetails[detailIndex],
-        risk: resolvedRiskForThisRule // Update from 'CONDICIONADO' to the actual result
-      };
-    }
-
-    // Re-evaluate the ENTIRE process based on the new state of all CNAEs.
-    let highestRisk: RiskLevel = 'BAIXO';
-    let hasStateCompetence = false;
-    let requiresPba = false;
-
-    for (const item of newAnalysis.cnaeDetails) {
-      const r = item.sourceRule;
-      const currentRisk = item.risk; // Use the dynamic risk we just updated, or the static one
-
-      if (!r) continue;
-
-      // Re-eval Competence
-      const isItemStateCompetence = r.competencePorte1 === 'ESTADO';
-      
-      // Special Case: If State competence was conditional on High Risk (common in Anexo IV logic)
-      // but strictly speaking, in SESA 1034, if a CNAE is listed as State competence, it usually remains so.
-      // However, for Conditioned items, if it drops to Low Risk, it usually becomes Municipal.
-      // We assume: If the resolved risk is BAIXO or MÉDIO, it falls to Municipal UNLESS explicitly stated otherwise in a static rule that wasn't conditioned.
-      if (isItemStateCompetence) {
-         if (currentRisk === 'ALTO' || currentRisk === 'CONDICIONADO') {
-           hasStateCompetence = true;
-         }
-      }
-
-      // Re-eval PBA
-      if (r.requiresPba) {
-         requiresPba = true; 
-      }
-
-      // Re-eval Hierarchy
-      if (currentRisk === 'ALTO') highestRisk = 'ALTO';
-      else if (currentRisk === 'CONDICIONADO' && highestRisk !== 'ALTO') highestRisk = 'CONDICIONADO';
-      else if (currentRisk === 'MÉDIO' && highestRisk !== 'ALTO' && highestRisk !== 'CONDICIONADO') highestRisk = 'MÉDIO';
-    }
-
-    newAnalysis.riskLevel = highestRisk;
-    newAnalysis.competence = hasStateCompetence ? 'ESTADO' : 'MUNICÍPIO';
-    newAnalysis.requiresPba = requiresPba;
-
-    return newAnalysis;
   }
 }

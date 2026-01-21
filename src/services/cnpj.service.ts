@@ -23,6 +23,7 @@ export interface TokenValidationResult {
   isValid: boolean;
   message: string;
   expiresAt?: Date | null;
+  apiName: string;
 }
 
 @Injectable({
@@ -102,20 +103,23 @@ export class CnpjService {
            return {
              isValid: true,
              message: 'Conexão Ativa. Respeite o intervalo de 28s entre consultas.',
-             expiresAt: null
+             expiresAt: null,
+             apiName: 'API ReceitaWS'
            };
         }
         return {
           isValid: false,
           message: 'API retornou erro inesperado.',
-          expiresAt: null
+          expiresAt: null,
+          apiName: 'API ReceitaWS'
         };
       }),
       catchError((err) => {
         return of({
           isValid: false,
           message: 'Falha de conexão. Aguarde 28s e tente novamente.',
-          expiresAt: null
+          expiresAt: null,
+          apiName: 'API ReceitaWS'
         });
       })
     );

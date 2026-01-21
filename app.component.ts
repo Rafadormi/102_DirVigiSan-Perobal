@@ -1,3 +1,4 @@
+
 import { Component, signal, inject, computed, ViewChild, ElementRef, AfterViewChecked } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -5,8 +6,11 @@ import { firstValueFrom, Subject } from 'rxjs';
 import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CnpjService, CompanyData } from './src/services/cnpj.service';
-import { RiskService, RiskAnalysisResult, RiskLevel } from './src/services/risk.service';
+import { RiskService, RiskAnalysisResult, RiskLevel, PendingResolution } from './src/services/risk.service';
 import { StorageService, SavedProcess } from './src/services/storage.service';
+import { legacyCompanies } from './src/data/legacy-companies';
+import { StatCardComponent } from './src/components/stat-card.component';
+import { ActionCardComponent } from './src/components/action-card.component';
 
 interface BatchResult {
   cnpj: string;
@@ -19,54 +23,13 @@ interface BatchResult {
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, StatCardComponent, ActionCardComponent],
   templateUrl: './app.component.html',
   styles: [`
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+
     .animate-fade-in { animation: fadeIn 0.5s ease-out; }
     @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
-
-    @media print {
-      .no-print { display: none !important; }
-      .print-only { display: block !important; }
-      .report-overlay { position: static !important; background: none !important; width: 100% !important; height: auto !important; overflow: visible !important; display: block !important; padding: 0 !important; }
-      .report-toolbar { display: none !important; }
-      .report-paper { box-shadow: none !important; margin: 0 !important; width: 100% !important; min-height: auto !important; padding: 0 !important; border: none !important; }
-      @page { size: A4; margin: 20mm 25mm 20mm 25mm; }
-      body { background: white; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    }
-
-    .report-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background-color: rgba(30, 41, 59, 0.9); z-index: 100; overflow-y: auto; padding: 40px 20px; display: flex; justify-content: center; align-items: flex-start; backdrop-filter: blur(4px); }
-    .report-paper { background: white; width: 210mm; min-height: 297mm; padding: 20mm 25mm; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04); position: relative; margin-bottom: 40px; font-family: 'Roboto', sans-serif; }
-    
-    .header-institucional { text-align: center; border-bottom: 2px solid #000; padding-bottom: 15px; margin-bottom: 30px; }
-    .header-institucional h1 { font-family: 'Roboto Slab', serif; font-size: 14px; text-transform: uppercase; margin: 0; color: #000; letter-spacing: 0.5px; }
-    .header-institucional h2 { font-family: 'Roboto', sans-serif; font-size: 10px; font-weight: 400; margin: 3px 0 0 0; text-transform: uppercase; color: #333; }
-    .titulo-documento { text-align: center; margin-bottom: 35px; }
-    .titulo-documento h3 { font-family: 'Roboto Slab', serif; font-size: 14px; text-transform: uppercase; text-decoration: underline; margin: 0 0 5px 0; font-weight: 700; }
-    .subtitulo { font-size: 10px; font-style: italic; color: #555; }
-    .conteudo { font-size: 11px; line-height: 1.5; text-align: justify; }
-    .destaque { font-weight: 700; text-transform: uppercase; color: #000; }
-    .risco-box { text-align: center; margin: 25px 0; padding: 15px; border: 2px solid #000; background: #f5f5f5; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    .risco-nivel { font-size: 18px; font-weight: 800; text-transform: uppercase; margin: 10px 0; }
-    .procedimento { margin-top: 20px; padding: 15px; border: 1px solid #ddd; background: #f9f9f9; font-size: 10px; line-height: 1.4; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    .cnaes-lista { margin: 20px 0; font-size: 10px; }
-    .cnae-item { margin-bottom: 8px; padding-left: 15px; position: relative; }
-    .cnae-item:before { content: "•"; position: absolute; left: 0; color: #003366; font-weight: bold; }
-    .cnae-codigo { font-weight: 700; color: #003366; }
-    .assinaturas { margin-top: 60px; display: flex; justify-content: space-between; page-break-inside: avoid; }
-    .linha-assinatura { width: 45%; text-align: center; }
-    .linha { border-top: 1px solid #000; padding-top: 5px; font-size: 10px; line-height: 1.4; }
-    .rodape { position: absolute; bottom: 20mm; left: 25mm; right: 25mm; text-align: center; font-size: 8px; color: #666; border-top: 1px solid #ccc; padding-top: 8px; }
-    
-    .cad-header { text-align: center; border-bottom: 2px solid #000; padding-bottom: 10px; margin-bottom: 15px; }
-    .cad-section-title { background-color: #f0f0f0; border-left: 5px solid #003366; padding: 4px 8px; font-size: 10px; font-weight: 700; text-transform: uppercase; margin: 10px 0 5px 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    .cad-grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 8px; margin-bottom: 5px; }
-    .cad-field { margin-bottom: 2px; }
-    .cad-label { font-size: 7px; color: #555; text-transform: uppercase; font-weight: 600; display: block; margin-bottom: 1px; }
-    .cad-value { font-size: 10px; font-weight: 600; color: #000; display: block; padding: 4px 6px; background: #f8f9fa; border: 1px solid #e9ecef; border-radius: 2px; min-height: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    .cad-status { display: inline-block; padding: 2px 6px; border-radius: 4px; font-size: 8px; font-weight: 700; text-transform: uppercase; }
-    .status-ativa { background-color: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
-    .status-inativa { background-color: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
   `]
 })
 export class AppComponent implements AfterViewChecked {
@@ -79,20 +42,41 @@ export class AppComponent implements AfterViewChecked {
   private cnpjInputSubject = new Subject<string>();
 
   view = 'dashboard';
-  printMode = signal<'technical' | 'cadastral' | 'responsibility'>('technical'); 
-  showReportPreview = signal(false);
+  
+  // Dashboard Stats
+  cnaeRulesCount = this.riskService.cnaeRulesCount;
+  totalCompanies = computed(() => this.historyList().length);
+  highRiskCompanies = computed(() => this.historyList().filter(p => !p.isLegacy && p.riskAnalysis.riskLevel === 'ALTO').length);
 
-  // Modal States
+  private healthCnaePrefixes = ['86', '87', '88', '4771', '4772', '4773', '3250'];
+  cnesEstablishmentsCount = computed(() => {
+    const history = this.historyList();
+    const cnesCnpjs = new Set<string>();
+
+    history.forEach(process => {
+      if (!process.isLegacy && process.riskAnalysis) {
+        const hasHealthCnae = process.riskAnalysis.cnaeDetails.some(detail => 
+          this.healthCnaePrefixes.some(prefix => detail.code.startsWith(prefix))
+        );
+        if (hasHealthCnae) cnesCnpjs.add(process.id);
+      } else if (process.isLegacy) {
+        const name = process.company.razao_social.toUpperCase();
+        if (name.includes('FARMACIA') || name.includes('HOSPITAL') || name.includes('CLINICA') || name.includes('MEDIC')) {
+           cnesCnpjs.add(process.id);
+        }
+      }
+    });
+    return cnesCnpjs.size;
+  });
+
+  // Delete Modal State
   showDeleteModal = signal(false);
   itemToDelete = signal<string | null>(null);
-  showMissingCnaesReport = signal(false);
-  showOverrideModal = signal(false);
   
-  // Override Modal Form
+  // Override Modal
+  showOverrideModal = signal(false);
   manualOverrideReason = signal('');
   selectedManualRisk = signal<RiskLevel | null>(null);
-
-  missingCnaes = signal<{ code: string; description: string; foundIn: { cnpj: string; name: string } }[]>([]);
 
   cnpjInput = signal('');
   loading = signal(false);
@@ -113,11 +97,26 @@ export class AppComponent implements AfterViewChecked {
   
   companyData = signal<CompanyData | null>(null);
   riskResult = signal<RiskAnalysisResult | null>(null);
+  userAnswers = signal<Record<string, RiskLevel>>({}); 
+
   processNotes = signal(''); 
   showAllCnaes = signal(false);
 
+  // Licensing and Responsible Persons
+  licenseStatus = signal<'Ativa' | 'Vencida' | 'Em Renovação' | 'Suspensa' | 'Pendente' | undefined>(undefined);
+  licenseNumber = signal('');
+  licenseIssueDate = signal('');
+  licenseExpiryDate = signal('');
+  legalRepresentative = signal('');
+  technicalRepresentative = signal('');
+
   historyList = signal<SavedProcess[]>([]);
   historySearchTerm = signal('');
+  empresasSearchTerm = signal('');
+
+  // Missing properties fixed
+  missingCnaes = signal<{ code: string; description: string; foundIn: { cnpj: string; name: string } }[]>([]);
+  showMissingCnaesReport = signal(false);
 
   // Batch Processing State
   batchInputText = signal('');
@@ -172,90 +171,47 @@ export class AppComponent implements AfterViewChecked {
     return this.historyList().filter(item => 
       item.company.razao_social.toLowerCase().includes(term) || 
       item.id.includes(term) ||
-      item.company.nome_fantasia.toLowerCase().includes(term)
+      (item.company.nome_fantasia && item.company.nome_fantasia.toLowerCase().includes(term))
     );
   });
   
+  filteredEmpresas = computed(() => {
+    const term = this.empresasSearchTerm().toLowerCase();
+    if (!term) {
+        return this.historyList();
+    }
+    return this.historyList().filter(item => 
+      item.company.razao_social.toLowerCase().includes(term) || 
+      item.id.includes(term) ||
+      (item.company.nome_fantasia && item.company.nome_fantasia.toLowerCase().includes(term))
+    );
+  });
+
   apiStatusTooltip = computed(() => {
     const status = this.apiStatus();
     const message = this.apiStatusMessage();
     const expiresAt = this.tokenExpiresAt();
-
-    switch(status) {
-        case 'active':
-            if (this.receitaWsToken() && expiresAt) {
-                return `Conexão ativa. Seu token comercial expira em ${this.formatJustDate(expiresAt)}.`;
-            } else if (this.receitaWsToken()) {
-                 return `Conexão ativa com token comercial.`;
-            }
-            return 'API Pública operacional. Limite de 3 consultas por minuto.';
-        case 'error':
-            return `Erro de conexão: ${message}. A consulta de CNPJ pode falhar.`;
-        case 'verifying':
-            return 'Verificando a conexão com a API da ReceitaWS...';
-        default:
-            return 'Status da conexão desconhecido.';
-    }
-  });
-
-  analysisSummary = computed(() => {
-    const analysis = this.riskResult();
-    if (!analysis) return null;
-
-    let riskReason = '';
-    let competenceReason = '';
-    let pbaReason = '';
-    let determiningRiskCnae: string | undefined;
-
-    // 1. Risk Reason
-    const riskLevelForReason = analysis.override ? analysis.override.originalRisk : analysis.riskLevel;
+    const isCommercial = !!this.receitaWsToken();
     
-    if (riskLevelForReason === 'PENDENTE DE ANÁLISE') {
-        const undefinedCnae = analysis.cnaeDetails.find(d => d.risk === 'INDEFINIDO');
-        riskReason = `O risco foi definido como PENDENTE DE ANÁLISE pois a atividade com CNAE ${undefinedCnae?.code} não foi encontrada na base de dados. É necessária análise manual.`;
-    } else {
-        const determiningDetail = analysis.cnaeDetails.find(d => d.risk === riskLevelForReason);
-        if (determiningDetail) {
-            const cnaeDesc = this.getCnaeDescription(determiningDetail.code) || 'Atividade';
-            riskReason = `O risco automático foi classificado como ${riskLevelForReason} devido à atividade "${cnaeDesc}" (CNAE: ${determiningDetail.code}).`;
-            determiningRiskCnae = determiningDetail.code;
-        } else {
-            riskReason = `O risco automático foi classificado como ${riskLevelForReason} com base na combinação das atividades.`;
-        }
-    }
+    let tooltip = '';
+    tooltip += `API: ${isCommercial ? 'ReceitaWS (Comercial)' : 'ReceitaWS (Pública)'}\n`;
+    tooltip += `Status: ${status === 'active' ? 'Conectado' : (status === 'verifying' ? 'Verificando...' : 'Erro')}\n`;
+    if (message) tooltip += `Info: ${message}\n`;
 
-    // 2. Competence Reason
-    if (analysis.competence === 'ESTADO') {
-        const stateCnae = analysis.cnaeDetails.find(d => d.sourceRule?.competencePorte1 === 'ESTADO');
-        if (stateCnae) {
-            const cnaeDesc = this.getCnaeDescription(stateCnae.code) || 'Atividade';
-            competenceReason = `A competência é do ESTADO pois a atividade "${cnaeDesc}" (CNAE: ${stateCnae.code}) se enquadra nas regras estaduais.`;
+    if (isCommercial) {
+        if (expiresAt) {
+            tooltip += `Expira em: ${this.formatJustDate(expiresAt)}`;
         } else {
-            competenceReason = 'A competência é do ESTADO com base nas regras de risco aplicáveis.';
-        }
-    } else if (analysis.competence === 'ANÁLISE MANUAL') {
-        competenceReason = 'A competência deve ser definida manualmente pela autoridade sanitária.';
-    } else {
-        competenceReason = 'A competência para licenciamento é do MUNICÍPIO, pois nenhuma atividade se enquadra nas regras de competência estadual.';
-    }
-
-    // 3. PBA Reason
-    if (analysis.requiresPba) {
-        const pbaCnae = analysis.cnaeDetails.find(d => d.sourceRule?.requiresPba === true);
-        if (pbaCnae) {
-            const cnaeDesc = this.getCnaeDescription(pbaCnae.code) || 'Atividade';
-            pbaReason = `É exigida a apresentação de Projeto Básico de Arquitetura (PBA) pois a atividade "${cnaeDesc}" (CNAE: ${pbaCnae.code}) possui esta obrigatoriedade.`;
-        } else {
-            pbaReason = 'É exigida a apresentação de Projeto Básico de Arquitetura (PBA) com base nas regras de risco aplicáveis.';
+             tooltip += `Validade: Indeterminado/Verificar Painel`;
         }
     } else {
-        pbaReason = 'Não é exigida a apresentação de Projeto Básico de Arquitetura (PBA) para as atividades listadas.';
+        tooltip += `Limitação: 3 consultas/min (Delay auto: 28s)`;
     }
-
-    return { riskReason, competenceReason, pbaReason, determiningRiskCnae };
+    return tooltip;
   });
 
   constructor() {
+    this.storageService.initializeLegacyData(legacyCompanies);
     this.refreshHistory();
     const savedReceitaWs = localStorage.getItem('dirvigisan_receitaws_token');
     
@@ -267,7 +223,6 @@ export class AppComponent implements AfterViewChecked {
       this.apiStatusMessage.set('API Pública: 1 consulta a cada 28s.');
     }
 
-    // Setup debounce for CNPJ input
     this.cnpjInputSubject.pipe(
       debounceTime(300),
       distinctUntilChanged(),
@@ -290,24 +245,13 @@ export class AppComponent implements AfterViewChecked {
     } catch (err) { }
   }
 
-  private getCnaeDescriptionFromCompanyData(code: string, company: CompanyData): string {
-    if (!company) return 'Descrição não encontrada';
-    const cleanCode = String(code).replace(/\D/g, '');
-    const cleanMain = String(company.cnae_fiscal).replace(/\D/g, '');
-    if (cleanCode === cleanMain) {
-      return company.cnae_fiscal_descricao;
-    }
-    const sec = company.cnaes_secundarios.find(s => String(s.codigo).replace(/\D/g, '') === cleanCode);
-    return sec ? sec.descricao : 'Descrição não encontrada na ReceitaWS';
-  }
-
   refreshHistory() {
     this.historyList.set(this.storageService.getAll());
   }
 
   navigate(viewName: string) {
     this.view = viewName;
-    if (viewName === 'history') {
+    if (viewName === 'history' || viewName === 'empresas') {
       this.refreshHistory();
     }
   }
@@ -335,7 +279,6 @@ export class AppComponent implements AfterViewChecked {
     this.testReceitaWsConnection(token, true);
   }
 
-  // Helper to start safe cooldown
   startCooldown(seconds: number = 28) {
     if (this.cooldownTimer) clearInterval(this.cooldownTimer);
     this.searchCooldown.set(seconds);
@@ -358,7 +301,7 @@ export class AppComponent implements AfterViewChecked {
     
     this.isTestingToken.set(true);
     this.apiStatus.set('verifying');
-    this.apiStatusMessage.set('Testando conexão (Consome 1 consulta)...');
+    this.apiStatusMessage.set('Testando conexão com API ReceitaWS (Consome 1 consulta)...');
     this.tokenExpiresAt.set(null); 
     
     this.cnpjService.checkReceitaWsTokenValidity(token).subscribe({
@@ -366,14 +309,16 @@ export class AppComponent implements AfterViewChecked {
         this.isTestingToken.set(false);
         this.apiStatusMessage.set(result.message);
         this.tokenExpiresAt.set(result.expiresAt || null);
-        this.startCooldown(); // Safety cooldown even for tests
+        this.startCooldown(); 
         
+        const apiName = result.apiName || 'API ReceitaWS';
+
         if (result.isValid) {
           this.apiStatus.set('active'); 
-          if (showAlert) alert('Conexão bem sucedida!\n' + result.message);
+          if (showAlert) alert(`Conexão com ${apiName} bem sucedida!\n${result.message}`);
         } else {
           this.apiStatus.set('error');
-          if (showAlert) alert('Falha na conexão:\n' + result.message);
+          if (showAlert) alert(`Falha na conexão com ${apiName}:\n${result.message}`);
         }
       },
       error: (err) => {
@@ -393,32 +338,24 @@ export class AppComponent implements AfterViewChecked {
     }
   }
 
-  getApiStatusColorClass(): string {
-    switch(this.apiStatus()) {
-        case 'active': return 'w-3 h-3 rounded-full bg-green-500 animate-pulse shadow-[0_0_8px_rgba(34,197,94,0.6)]';
-        case 'error': return 'w-3 h-3 rounded-full bg-red-500';
-        case 'verifying': return 'w-3 h-3 rounded-full bg-yellow-500 animate-pulse';
-        default: return 'w-3 h-3 rounded-full bg-gray-500';
-    }
-  }
-
   updateCnpj(event: Event) {
     const input = event.target as HTMLInputElement;
     let val = input.value.replace(/\D/g, '');
     if (val.length > 14) val = val.substring(0, 14);
-    
-    // Send to subject for debounced update of the signal
     this.cnpjInputSubject.next(val);
   }
 
   search(overrideValue?: string) {
-    if (this.searchCooldown() > 0) return;
+    if (this.searchCooldown() > 0) {
+      alert(`Por favor, aguarde ${this.searchCooldown()} segundos para a próxima consulta.`);
+      return;
+    }
     
     let term = overrideValue !== undefined ? overrideValue : this.cnpjInput();
     term = term.replace(/\D/g, ''); 
     
-    if (term.length < 14) {
-      alert('Digite um CNPJ válido com 14 dígitos');
+    if (term.length !== 14 && term.length !== 11) {
+      alert('Digite um CNPJ (14 dígitos) ou CPF (11 dígitos) válido.');
       return;
     }
 
@@ -428,41 +365,52 @@ export class AppComponent implements AfterViewChecked {
 
     this.loading.set(true);
     this.errorMessage.set(null);
-    this.companyData.set(null);
-    this.riskResult.set(null);
-    this.processNotes.set('');
-    this.showAllCnaes.set(false);
+    this.resetFields();
+    this.view = 'search';
 
     this.cnpjService.fetchCompany(term).subscribe({
-      next: (data) => {
+      next: async (data) => {
         this.companyData.set(data);
-        this.analyzeRisk(data);
+        await this.analyzeRisk(data);
         this.loading.set(false);
         this.apiStatus.set('active');
         this.apiStatusMessage.set('Conexão estabelecida.');
-        this.startCooldown(28); // Standard safety pause
+        this.startCooldown(28); 
       },
       error: (err: Error) => {
         this.errorMessage.set(`ERRO DE API: ${err.message}`);
         this.loading.set(false);
         this.apiStatus.set('error');
         this.apiStatusMessage.set(err.message.substring(0, 50) + (err.message.length > 50 ? '...' : ''));
-        this.startCooldown(28); // Force pause on error too
+        this.startCooldown(28); 
       }
     });
   }
 
-  analyzeRisk(data: CompanyData) {
+  async analyzeRisk(data: CompanyData) {
     const cnaes = [data.cnae_fiscal, ...data.cnaes_secundarios.map(s => String(s.codigo))];
-    const analysis = this.riskService.analyze(cnaes);
+    const analysis = await this.riskService.analyze(cnaes, this.userAnswers());
     this.riskResult.set(analysis);
   }
 
-  resolveCondition(answer: boolean) {
-    const current = this.riskResult();
-    if (current) {
-      const updated = this.riskService.resolveCondition(current, answer);
-      this.riskResult.set(updated);
+  // Answer a conditioned rule with Yes/No
+  async answerCondition(item: PendingResolution, answer: boolean) {
+    // Normaliza a chave para salvar a resposta (mesma lógica do RiskService)
+    const cleanCnae = item.cnae.replace(/[^\d]/g, ''); 
+    const rule = item.rule;
+    if (!rule) return;
+
+    const resolvedRisk = answer 
+      ? (rule.riskIfYes || 'ALTO') 
+      : (rule.riskIfNo || 'BAIXO');
+
+    this.userAnswers.update(curr => ({
+      ...curr,
+      [cleanCnae]: resolvedRisk
+    }));
+
+    if (this.companyData()) {
+      await this.analyzeRisk(this.companyData()!);
     }
   }
 
@@ -471,7 +419,7 @@ export class AppComponent implements AfterViewChecked {
     const risk = this.riskResult();
     
     if (risk?.riskLevel === 'PENDENTE DE ANÁLISE') {
-      alert('BLOQUEIO DE SEGURANÇA: Este processo contém CNAEs sem regra de risco definida na legislação cadastrada. É obrigatória a análise manual da autoridade sanitária antes de prosseguir.');
+      alert('BLOQUEIO: Existem perguntas pendentes. Responda "SIM" ou "NÃO" nas condições listadas.');
       return;
     }
 
@@ -481,27 +429,44 @@ export class AppComponent implements AfterViewChecked {
         company: data,
         riskAnalysis: risk,
         timestamp: new Date().toISOString(),
-        status: 'Aprovado',
-        notes: this.processNotes()
+        notes: this.processNotes(),
+        isLegacy: false,
+        licenseStatus: this.licenseStatus() || 'Pendente',
+        licenseNumber: this.licenseNumber(),
+        licenseIssueDate: this.licenseIssueDate(),
+        licenseExpiryDate: this.licenseExpiryDate(),
+        legalRepresentative: this.legalRepresentative(),
+        technicalRepresentative: this.technicalRepresentative(),
       };
       this.storageService.save(process);
-      alert('Processo salvo no histórico com sucesso!');
+      alert('Processo salvo com sucesso!');
       this.refreshHistory();
     }
   }
 
   loadProcess(process: SavedProcess) {
+    if (process.isLegacy) {
+      this.search(process.id);
+      return;
+    }
+
     const company = { ...process.company };
-    
     if (!company.fetchedAt) {
        company.fetchedAt = process.timestamp; 
     }
 
-    this.companyData.set(company);
+    this.companyData.set(company as CompanyData);
     this.riskResult.set(process.riskAnalysis);
     this.processNotes.set(process.notes || '');
     this.cnpjInput.set(process.id);
     this.showAllCnaes.set(false);
+    this.userAnswers.set({}); 
+    this.licenseStatus.set(process.licenseStatus);
+    this.licenseNumber.set(process.licenseNumber || '');
+    this.licenseIssueDate.set(process.licenseIssueDate || '');
+    this.licenseExpiryDate.set(process.licenseExpiryDate || '');
+    this.legalRepresentative.set(process.legalRepresentative || '');
+    this.technicalRepresentative.set(process.technicalRepresentative || '');
     this.view = 'search';
   }
 
@@ -524,15 +489,12 @@ export class AppComponent implements AfterViewChecked {
     this.showDeleteModal.set(false);
     this.itemToDelete.set(null);
   }
-
+  
   openOverrideModal() {
     const currentRisk = this.riskResult();
     if (!currentRisk) return;
-    
-    // Reset form state when opening
     this.selectedManualRisk.set(null);
     this.manualOverrideReason.set('');
-    
     this.showOverrideModal.set(true);
   }
 
@@ -544,20 +506,16 @@ export class AppComponent implements AfterViewChecked {
     const analysis = this.riskResult();
     const newRisk = this.selectedManualRisk();
     const reason = this.manualOverrideReason().trim();
-    
     if (!analysis || !newRisk || !reason) {
       alert('Por favor, selecione um novo risco e forneça uma justificativa.');
       return;
     }
-
     this.riskResult.update(current => {
       if (!current) return null;
-      
       const originalRisk = current.override ? current.override.originalRisk : current.riskLevel;
-
       return {
         ...current,
-        riskLevel: newRisk, // Set the main risk level to the new manual one
+        riskLevel: newRisk,
         override: {
           originalRisk: originalRisk,
           manualRisk: newRisk,
@@ -565,10 +523,8 @@ export class AppComponent implements AfterViewChecked {
         }
       };
     });
-
     this.closeOverrideModal();
   }
-
 
   async processBatch() {
     const rawText = this.batchInputText();
@@ -576,9 +532,9 @@ export class AppComponent implements AfterViewChecked {
       alert('Insira pelo menos um CNPJ.');
       return;
     }
-    const cnpjs = rawText.split(/[\n,;]+/).map(s => s.replace(/\D/g, '')).filter(s => s.length === 14);
+    const cnpjs = rawText.split(/[\n,;]+/).map(s => s.replace(/\D/g, '')).filter(s => s.length === 14 || s.length === 11);
     if (cnpjs.length === 0) {
-      alert('Nenhum CNPJ válido encontrado (14 dígitos).');
+      alert('Nenhum CNPJ/CPF válido encontrado.');
       return;
     }
 
@@ -626,7 +582,7 @@ export class AppComponent implements AfterViewChecked {
       try {
         const data = await firstValueFrom(this.cnpjService.fetchCompany(cnpj));
         const cnaes = [data.cnae_fiscal, ...data.cnaes_secundarios.map(s => String(s.codigo))];
-        const risk = this.riskService.analyze(cnaes);
+        const risk = await this.riskService.analyze(cnaes);
         currentResults[i] = { cnpj, company: data, risk: risk, status: 'success' };
         this.batchLog.update(logs => [...logs, `[SUCESSO] ${data.razao_social} - Risco: ${risk.riskLevel}`]);
         
@@ -635,7 +591,7 @@ export class AppComponent implements AfterViewChecked {
         const message = e instanceof Error ? e.message : 'Falha na API';
         currentResults[i] = { ...currentResults[i], status: 'error', errorMsg: message };
         this.batchLog.update(logs => [...logs, `[ERRO] ${this.formatCnpj(cnpj)}: ${message}`]);
-        await new Promise(r => setTimeout(r, 28000)); // Delay even on error
+        await new Promise(r => setTimeout(r, 28000)); 
       }
       this.batchResults.set([...currentResults]);
       this.batchProgress.set(i + 1);
@@ -732,27 +688,22 @@ export class AppComponent implements AfterViewChecked {
   reset() {
     this.navigate('dashboard');
     this.cnpjInput.set('');
+    this.resetFields();
+  }
+
+  private resetFields() {
     this.companyData.set(null);
     this.riskResult.set(null);
     this.errorMessage.set(null);
     this.processNotes.set('');
     this.showAllCnaes.set(false);
-  }
-
-  openPreview(mode: 'technical' | 'cadastral' | 'responsibility') {
-    if (this.riskResult()?.riskLevel === 'PENDENTE DE ANÁLISE' && mode === 'technical') {
-      return;
-    }
-    this.printMode.set(mode);
-    this.showReportPreview.set(true);
-  }
-
-  closePreview() {
-    this.showReportPreview.set(false);
-  }
-
-  triggerPrint() {
-    window.print();
+    this.licenseStatus.set(undefined);
+    this.licenseNumber.set('');
+    this.licenseIssueDate.set('');
+    this.licenseExpiryDate.set('');
+    this.legalRepresentative.set('');
+    this.technicalRepresentative.set('');
+    this.userAnswers.set({}); 
   }
 
   exportCSV() {
@@ -777,8 +728,13 @@ export class AppComponent implements AfterViewChecked {
 
   formatCnpj(value: string): string {
     const v = value.replace(/\D/g, '');
-    if (v.length !== 14) return value;
-    return v.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5");
+    if (v.length === 14) {
+      return v.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5");
+    }
+    if (v.length === 11) {
+      return v.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, "$1.$2.$3-$4");
+    }
+    return value;
   }
 
   getCnaeDescription(code: string): string {
@@ -791,6 +747,28 @@ export class AppComponent implements AfterViewChecked {
     }
     const sec = data.cnaes_secundarios.find(s => String(s.codigo).replace(/\D/g, '') === cleanCode);
     return sec ? sec.descricao : '';
+  }
+
+  // Helper method missing in previous version
+  getCnaeDescriptionFromCompanyData(code: string, company: Partial<CompanyData>): string {
+    if (!company) return '';
+    const cleanCode = String(code).replace(/\D/g, '');
+    
+    // Check main CNAE
+    if (company.cnae_fiscal) {
+       const cleanMain = String(company.cnae_fiscal).replace(/\D/g, '');
+       if (cleanCode === cleanMain) {
+         return company.cnae_fiscal_descricao || '';
+       }
+    }
+
+    // Check secondary CNAEs
+    if (company.cnaes_secundarios) {
+      const sec = company.cnaes_secundarios.find(s => String(s.codigo).replace(/\D/g, '') === cleanCode);
+      if (sec) return sec.descricao;
+    }
+    
+    return '';
   }
 
   getRiskCardClass(level: string) {
@@ -819,6 +797,32 @@ export class AppComponent implements AfterViewChecked {
       default: return base + "bg-gray-100 text-gray-500";
     }
   }
+  
+  getLicenseStatusBadgeClass(status?: string) {
+    const base = "px-2 py-1 rounded text-xs font-bold ";
+    switch (status) {
+      case 'Ativa': return base + "bg-green-100 text-green-700";
+      case 'Vencida': return base + "bg-red-100 text-red-700";
+      case 'Em Renovação': return base + "bg-yellow-100 text-yellow-800";
+      case 'Suspensa': return base + "bg-orange-100 text-orange-800";
+      case 'Pendente': return base + "bg-blue-100 text-blue-800";
+      default: return base + "bg-gray-100 text-gray-500";
+    }
+  }
+
+  normalizeRisk(risk: string): string {
+    return risk.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
+  }
+
+  getArgosBadgeClass(risk: string): string {
+    const r = this.normalizeRisk(risk);
+    if (r === 'MEDIO') return 'risk-MEDIO';
+    if (r === 'BAIXO') return 'risk-BAIXO';
+    if (r === 'ALTO') return 'risk-ALTO';
+    if (r === 'CONDICIONADO' || r === 'COND') return 'risk-COND';
+    if (r === 'INDEFINIDO') return 'risk-INDEFINIDO';
+    return '';
+  }
 
   getProcedimentoText(risk: string): string {
     if (risk === 'ALTO') {
@@ -828,23 +832,15 @@ export class AppComponent implements AfterViewChecked {
     } else if (risk === 'BAIXO') {
         return "O estabelecimento está enquadrado como <strong>BAIXO RISCO</strong>, sendo <strong>DISPENSADO DE ATO PÚBLICO DE LIBERAÇÃO</strong>, mantendo-se a obrigatoriedade do cumprimento das normas sanitárias vigentes, conforme Art. 15 da Resolução SESA/PR nº 1034/2020.";
     } else {
-        return "<strong>ATENÇÃO:</strong> Classificação não definida automaticamente. O estabelecimento exerce atividades (CNAEs) que não constam no banco de dados da legislação municipal. É obrigatória a <strong>ANÁLISE MANUAL</strong> por parte da autoridade sanitária para definição do risco.";
+        return "<strong>ATENÇÃO:</strong> Classificação não definida automaticamente. O estabelecimento exerce atividades (CNAEs) que não constam no banco de dados da legislação municipal ou possuem condicionantes pendentes. É obrigatória a resolução das pendências acima.";
     }
-  }
-
-  getRiskColor(risk: string): string {
-    if (this.riskResult()?.override) return "#7e22ce";
-    if (risk === 'ALTO') return "#e74c3c";
-    if (risk === 'MÉDIO') return "#f39c12";
-    if (risk === 'BAIXO') return "#27ae60";
-    return "#34495e"; 
   }
 
   getRecommendedAction(risk: string): string {
     if (risk === 'BAIXO') return 'Emitir Declaração de Dispensa Automática.\nEmpresa liberada para funcionamento imediato.';
     if (risk === 'MÉDIO') return 'Emitir Licença Sanitária Simplificada mediante Termo de Ciência e Responsabilidade.';
     if (risk === 'ALTO') return 'Agendar Inspeção Prévia Obrigatória. Aprovação de PBA necessária se houver obra.';
-    if (risk === 'PENDENTE DE ANÁLISE') return 'BLOQUEIO DE SEGURANÇA: Classificação automática impossível. Existem CNAEs sem regra definida. Realize a análise manual da legislação.';
+    if (risk === 'PENDENTE DE ANÁLISE') return 'BLOQUEIO DE SEGURANÇA: Classificação automática impossível. Existem pendências a serem resolvidas.';
     return 'Realizar análise individualizada.';
   }
 
@@ -862,8 +858,8 @@ export class AppComponent implements AfterViewChecked {
               code: detail.code,
               description: description,
               foundIn: {
-                cnpj: process.company.cnpj,
-                name: process.company.razao_social,
+                cnpj: process.company.cnpj || '',
+                name: process.company.razao_social || '',
               },
             });
           }
@@ -908,63 +904,6 @@ export class AppComponent implements AfterViewChecked {
     document.body.removeChild(link);
   }
 
-  generateTechnicalReportContent(): string {
-    const data = this.companyData();
-    const risk = this.riskResult();
-    if (!data || !risk) return '';
-
-    const date = this.getCurrentDate();
-    const dateTime = this.getDateTime();
-    
-    // Strip HTML tags from procedure text for raw text version
-    const procedureHtml = this.getProcedimentoText(risk.riskLevel);
-    const tempDiv = document.createElement('div');
-    tempDiv.innerHTML = procedureHtml;
-    const procedure = tempDiv.textContent || procedureHtml;
-
-    return `MUNICÍPIO DE PEROBAL - PARANÁ
-SECRETARIA MUNICIPAL DE SAÚDE
-DIRETORIA DE VIGILÂNCIA EM SAÚDE
-
-DECLARAÇÃO DE ENQUADRAMENTO SANITÁRIO
-Base Legal: Resolução SESA/PR nº 1034/2020 e Lei de Liberdade Econômica.
-
-A DIRETORIA DE VIGILÂNCIA EM SAÚDE DO MUNICÍPIO DE PEROBAL/PR, no exercício de suas atribuições legais, DECLARA para os devidos fins que:
-
-O estabelecimento ${data.razao_social}, inscrito no CNPJ sob o nº ${this.formatCnpj(data.cnpj)}, localizado na ${data.logradouro}, ${data.numero} - ${data.bairro}, Perobal/PR, após análise técnica das atividades econômicas constantes em seu cadastro, ENQUADRA-SE NA SEGUINTE CLASSIFICAÇÃO DE RISCO SANITÁRIO:
-
-CLASSIFICAÇÃO DE RISCO: ${risk.riskLevel}
-(Conforme matriz de risco da Resolução SESA/PR nº 1034/2020)
-
-Atividades Econômicas Identificadas (CNAEs):
-${risk.cnaeDetails.map(c => `- ${c.code.substring(0,7)}: ${this.getCnaeDescription(c.code) || 'Descrição indisponível'} (${c.risk})`).join('\n')}
-
-A presente classificação tem por base a análise das atividades econômicas registradas no CNPJ, conforme consulta realizada em ${dateTime}.
-
-PROCEDIMENTO APLICÁVEL:
-${procedure}
-
-Esta declaração não dispensa o cumprimento das normas sanitárias vigentes.
-
-Perobal/PR, ${date}.
-
-__________________________________________
-Rafael Amaro Silvério
-Diretor de Vigilância em Saúde
-Município de Perobal/PR
-`;
-  }
-
-  copyReportToClipboard() {
-    const text = this.generateTechnicalReportContent();
-    navigator.clipboard.writeText(text).then(() => {
-      alert('Texto da declaração copiado para a área de transferência!');
-    }).catch(err => {
-      console.error('Erro ao copiar', err);
-      alert('Erro ao copiar texto.');
-    });
-  }
-
   getCurrentDate() {
     return new Date().toLocaleDateString('pt-BR');
   }
@@ -993,6 +932,365 @@ Município de Perobal/PR
       });
     } catch (e) {
       return 'Data inválida';
+    }
+  }
+
+  openArgosReportWindow() {
+    const data = this.companyData();
+    const risk = this.riskResult();
+
+    if (!data || !risk) {
+      alert('Dados insuficientes para gerar relatório.');
+      return;
+    }
+
+    // Prepare table rows
+    let cnaeRows = '';
+    risk.cnaeDetails.forEach(item => {
+        const riskClass = this.getArgosBadgeClass(item.risk);
+        const pbaBadge = item.sourceRule?.requiresPba ? '• EXIGE PBA' : '';
+        const source = item.sourceRule ? 'SESA 1034/2020' : (item.resolved ? 'DECISÃO MANUAL DO AGENTE' : (item.isFallback ? 'ANALOGIA (REGRA 1)' : 'Não catalogado'));
+        const fallbackNote = item.isFallback ? '<div style="font-size: 6.5pt; color: #b45309; font-weight: 700; margin-top: 2px;">⚠ FALLBACK (REGRA 1)</div>' : '';
+        
+        cnaeRows += `
+          <tr>
+            <td><b>${item.code}</b></td>
+            <td>${this.getCnaeDescription(item.code)}</td>
+            <td style="text-align: center; font-size: 7pt;">${source}</td>
+            <td>
+              <span class="badge ${riskClass}">${item.risk}</span>
+              ${fallbackNote}
+              <div style="font-size: 7pt; color: #64748b; margin-top: 3px;">
+                ${pbaBadge}
+              </div>
+            </td>
+          </tr>
+        `;
+    });
+
+    let overrideNote = risk.override ? 
+       `<p style="font-size: 8pt; margin-top: 5px; color: #4b5563;">
+          <strong>NOTA DE AUDITORIA:</strong> Classificação alterada manualmente de ${risk.override.originalRisk} para ${risk.override.manualRisk}.<br>
+          Justificativa: ${risk.override.reason}
+        </p>` : '';
+        
+    if (risk.observation) {
+       overrideNote += `<p style="font-size: 8pt; margin-top: 5px; color: #b45309; font-weight: bold; border-top: 1px dashed #ccc; padding-top: 5px;">
+          NOTA DO SISTEMA: ${risk.observation}
+       </p>`;
+    }
+
+    const htmlContent = `
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Relatório Técnico ARGOS - ${data.razao_social}</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+
+    :root {
+      --primary: #000000;
+      --accent: #0f172a; 
+      --page-bg: #cbd5e1;
+      --paper: #ffffff;
+      --page-width: 210mm;
+      --page-height: 297mm;
+      
+      /* Cores de Risco Sanitário */
+      --risk-baixo: #d4edda;
+      --risk-baixo-text: #155724;
+      --risk-medio: #fff3cd;
+      --risk-medio-text: #856404;
+      --risk-alto: #f8d7da;
+      --risk-alto-text: #721c24;
+      --risk-cond: #d1ecf1;
+      --risk-cond-text: #0c5460;
+      --risk-indefinido: #ffe4e6;
+      --risk-indefinido-text: #9f1239;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: var(--page-bg);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 0;
+      color: #1e293b;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .a4-page {
+      width: var(--page-width);
+      min-height: var(--page-height);
+      background-color: var(--paper);
+      padding: 15mm 20mm;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      margin-bottom: 30px;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 2px solid var(--primary);
+      padding-bottom: 12px;
+      margin-bottom: 25px;
+    }
+
+    .header-left { display: flex; align-items: center; gap: 15px; }
+    .header-left img { height: 70px; width: auto; }
+    .header-left .titles h1 { 
+      font-size: 14pt; 
+      font-weight: 900; 
+      text-transform: uppercase; 
+      line-height: 1.1;
+    }
+    .header-left .titles h2 { 
+      font-size: 10pt; 
+      font-weight: 500; 
+      color: #334155; 
+    }
+
+    .header-right { text-align: right; }
+    .header-right .sys-title { font-weight: 900; font-size: 16pt; color: var(--accent); letter-spacing: 1px; }
+    .header-right .sys-sub { font-size: 7pt; text-transform: uppercase; color: #64748b; font-weight: 700; }
+
+    .document-body {
+      flex-grow: 1;
+      font-size: 10pt;
+      line-height: 1.4;
+    }
+
+    .report-banner {
+      background-color: #f1f5f9;
+      text-align: center;
+      padding: 10px;
+      border: 1px solid #e2e8f0;
+      margin-bottom: 20px;
+    }
+    .report-banner h3 { font-size: 12pt; font-weight: 800; text-transform: uppercase; color: var(--accent); }
+    .report-banner span { font-size: 8pt; font-style: italic; color: #64748b; }
+
+    .section-header {
+      font-weight: 800;
+      text-transform: uppercase;
+      font-size: 10pt;
+      border-bottom: 1px solid var(--accent);
+      margin: 15px 0 10px 0;
+      padding-bottom: 3px;
+      color: var(--accent);
+    }
+
+    .info-grid {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+    .field { display: flex; flex-direction: column; }
+    .field label { font-size: 7pt; font-weight: 800; text-transform: uppercase; color: #64748b; margin-bottom: 2px; }
+    .field .val { 
+      font-size: 9.5pt; 
+      font-weight: 600; 
+      background: #f8fafc; 
+      padding: 4px 8px; 
+      border: 1px solid #e2e8f0;
+      min-height: 24px;
+    }
+
+    table { width: 100%; border-collapse: collapse; margin-top: 5px; font-size: 9pt; }
+    th { background: #f1f5f9; padding: 6px; border: 1px solid #cbd5e1; text-align: left; font-weight: 800; text-transform: uppercase; font-size: 8pt; }
+    td { padding: 6px; border: 1px solid #cbd5e1; vertical-align: top; }
+
+    .badge { padding: 2px 6px; border-radius: 4px; font-weight: 800; font-size: 7.5pt; text-transform: uppercase; display: inline-block; }
+    .risk-BAIXO { background: var(--risk-baixo); color: var(--risk-baixo-text); border: 1px solid #c3e6cb; }
+    .risk-MEDIO { background: var(--risk-medio); color: var(--risk-medio-text); border: 1px solid #ffeeba; }
+    .risk-ALTO { background: var(--risk-alto); color: var(--risk-alto-text); border: 1px solid #f5c6cb; }
+    .risk-COND { background: var(--risk-cond); color: var(--risk-cond-text); border: 1px solid #bee5eb; }
+    .risk-INDEFINIDO { background: var(--risk-indefinido); color: var(--risk-indefinido-text); border: 1px solid #fecdd3; }
+
+    .conclusion-box {
+      border: 2px solid var(--accent);
+      padding: 15px;
+      margin-top: 20px;
+      background: #fff;
+    }
+    .final-risk {
+      text-align: center;
+      font-size: 14pt;
+      font-weight: 900;
+      padding: 10px;
+      margin: 10px 0;
+      border: 1px dashed #94a3b8;
+    }
+
+    .sig-area { display: flex; justify-content: space-between; margin-top: 40px; }
+    .sig-block { width: 45%; text-align: center; }
+    .sig-line { border-top: 1px solid #000; margin-bottom: 5px; }
+    .sig-name { font-weight: 800; font-size: 9pt; text-transform: uppercase; }
+    .sig-sub { font-size: 8pt; color: #475569; }
+
+    footer.screen-footer {
+      border-top: 1px solid #e2e8f0;
+      padding-top: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 7.5pt;
+      color: #64748b;
+      font-weight: 600;
+      text-transform: uppercase;
+      margin-top: auto;
+    }
+
+    .footer-left-brand img { height: 35px; width: auto; }
+
+    .btn-print {
+      position: fixed; bottom: 30px; right: 30px;
+      background: var(--accent); color: white;
+      border: none; padding: 15px 25px; border-radius: 12px;
+      font-weight: 800; cursor: pointer; z-index: 1000;
+      box-shadow: 0 10px 15px rgba(0,0,0,0.3);
+      display: flex; align-items: center; gap: 10px;
+    }
+
+    @media print {
+      body { background: white; padding: 0; }
+      .a4-page { width: 100%; box-shadow: none; margin: 0; padding: 15mm; }
+      .btn-print { display: none; }
+      @page { size: A4; margin: 10mm; }
+    }
+  </style>
+</head>
+<body>
+
+  <button class="btn-print" onclick="window.print()">
+    <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2m-2 4H8v-4h8v4z"></path></svg>
+    IMPRIMIR RELATÓRIO
+  </button>
+
+  <div class="a4-page">
+    <header>
+      <div class="header-left">
+        <img src="https://i.postimg.cc/529vS7wJ/brasao-municipio.png" alt="Brasão">
+        <div class="titles">
+          <h1>Prefeitura Municipal de Perobal</h1>
+          <h2>Diretoria de Vigilância em Saúde</h2>
+        </div>
+      </div>
+      <div class="header-right">
+        <div class="sys-title">ARGOS</div>
+        <div class="sys-ver">Inteligência Territorial</div>
+      </div>
+    </header>
+
+    <div class="document-body">
+      <div class="report-banner">
+        <h3>Relatório Técnico de Enquadramento Sanitário</h3>
+        <span>Auditoria baseada em Resoluções Normativas Vigentes</span>
+      </div>
+
+      <div class="section-header">1. Identificação do Sujeito Passivo</div>
+      <div class="info-grid">
+        <div class="field" style="grid-column: span 8;">
+          <label>Razão Social / Nome Empresarial</label>
+          <div class="val">${data.razao_social}</div>
+        </div>
+        <div class="field" style="grid-column: span 4;">
+          <label>CNPJ / CPF</label>
+          <div class="val">${this.formatCnpj(data.cnpj)}</div>
+        </div>
+        <div class="field" style="grid-column: span 9;">
+          <label>Logradouro / Endereço</label>
+          <div class="val">${data.logradouro}, ${data.numero} - ${data.bairro}</div>
+        </div>
+        <div class="field" style="grid-column: span 3;">
+          <label>Município / UF</label>
+          <div class="val">PEROBAL / PR</div>
+        </div>
+      </div>
+
+      <div class="section-header">2. Análise de Atividades Econômicas (CNAE)</div>
+      <table>
+        <thead>
+          <tr>
+            <th style="width: 12%;">CNAE</th>
+            <th style="width: 48%;">Descrição da Atividade</th>
+            <th style="width: 15%; text-align: center;">Origem</th>
+            <th style="width: 25%;">Classificação de Risco</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${cnaeRows}
+        </tbody>
+      </table>
+
+      <div class="section-header">3. Parecer Técnico Conclusivo</div>
+      <div class="conclusion-box">
+        <p>Certificamos que, após análise automática das atividades econômicas e aplicação das Resoluções Normativas vigentes para o licenciamento sanitário, o estabelecimento classifica-se como:</p>
+        
+        <div class="final-risk" id="final-risk-id">
+          ${risk.riskLevel}
+        </div>
+
+        <p style="font-size: 8pt; font-style: italic; border-top: 1px dotted #ccc; padding-top: 5px;">
+           ${this.getProcedimentoText(risk.riskLevel)}
+        </p>
+        
+        ${overrideNote}
+      </div>
+
+      <div class="sig-area">
+        <div class="sig-block">
+          <div class="sig-line"></div>
+          <p class="sig-name">Responsável Legal</p>
+          <p class="sig-sub">Declarante</p>
+        </div>
+        <div class="sig-block">
+          <div class="sig-line"></div>
+          <p class="sig-name">Rafael Amaro Silvério</p>
+          <p class="sig-sub">Diretor de Vigilância em Saúde</p>
+        </div>
+      </div>
+    </div>
+
+    <footer class="screen-footer">
+      <div class="footer-left-brand">
+        <img src="https://i.ibb.co/4nPDxkqx/Logo-adminstr.png" alt="Logo Administração">
+      </div>
+      <span id="timestamp-dvs">DILIGÊNCIA ADMINISTRATIVA - ${this.getDateTime()}</span>
+      <span>ARGOS PANOPTES - PÁGINA 1 DE 1</span>
+    </footer>
+  </div>
+
+  <script>
+    function updateRiskStyle() {
+      const riskEl = document.getElementById('final-risk-id');
+      const riskText = riskEl.innerText.trim();
+      if(riskText.includes("ALTO")) { riskEl.style.color = "#991b1b"; riskEl.style.backgroundColor = "#fee2e2"; }
+      else if(riskText.includes("MÉDIO") || riskText.includes("MEDIO") || riskText.includes("PENDENTE")) { riskEl.style.color = "#92400e"; riskEl.style.backgroundColor = "#fef3c7"; }
+      else { riskEl.style.color = "#065f46"; riskEl.style.backgroundColor = "#d1fae5"; }
+    }
+    window.onload = updateRiskStyle;
+  </script>
+</body>
+</html>
+    `;
+
+    const win = window.open('', '_blank');
+    if (win) {
+      win.document.write(htmlContent);
+      win.document.close();
+    } else {
+      alert('Bloqueador de pop-ups detectado. Permita pop-ups para visualizar o relatório.');
     }
   }
 }
